@@ -49,6 +49,11 @@ internal static class PNDataSyncEventJsonDataParse
             {
                 result.Id = GetStringValue(data, "id");
                 result.DeletedAt = GetStringValue(data, "deletedAt");
+                if (type == "relationship" || type == "membership")
+                {
+                    result.EntityAId = GetStringValue(data, type == "membership" ? "channelId" : "entityAId");
+                    result.EntityBId = GetStringValue(data, type == "membership" ? "userId" : "entityBId");
+                }
             }
             else if (type == "entity" || type == "user" || type == "channel")
             {
