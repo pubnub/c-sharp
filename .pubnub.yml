@@ -1,13 +1,8 @@
 name: c-sharp
-version: "9.4.0"
+version: "9.3.0"
 schema: 1
 scm: github.com/pubnub/c-sharp
 changelog:
-  - date: 2026-12-03
-    version: v9.4.0
-    changes:
-      - type: feature
-        text: "Added IDs of the entities inside a relationship to it's delete event data."
   - date: 2026-11-23
     version: v9.3.0
     changes:
@@ -1085,14 +1080,14 @@ features:
     - QUERY-PARAM
 supported-platforms:
   -
-    version: Pubnub 'C#' 9.4.0
+    version: Pubnub 'C#' 9.3.0
     platforms:
       - Windows 10 and up
       - Windows Server 2008 and up
     frameworks:
       - .Net Framework 4.5+
   -
-    version: PubnubPCL 'C#' 9.4.0
+    version: PubnubPCL 'C#' 9.3.0
     platforms:
       - Xamarin.Android
       - Xamarin.iOS
@@ -1104,7 +1099,7 @@ supported-platforms:
     frameworks:
       - .Net 4.5+
   -
-    version: PubnubUWP 'C#' 9.4.0
+    version: PubnubUWP 'C#' 9.3.0
     platforms:
       - Windows Phone 10
       - Universal Windows Apps
@@ -1128,7 +1123,7 @@ sdks:
             distribution-type: source
             distribution-repository: GitHub
             package-name: Pubnub
-            location: https://github.com/pubnub/c-sharp/releases/tag/v9.4.0
+            location: https://github.com/pubnub/c-sharp/releases/tag/v9.3.0
             requires:
               -
                 name: ".Net"
@@ -1369,7 +1364,7 @@ sdks:
             distribution-type: source
             distribution-repository: GitHub
             package-name: PubNubPCL
-            location: https://github.com/pubnub/c-sharp/releases/tag/v9.4.0
+            location: https://github.com/pubnub/c-sharp/releases/tag/v9.3.0
             requires:
               -
                 name: ".Net"
@@ -1720,7 +1715,7 @@ sdks:
             distribution-type: source
             distribution-repository: GitHub
             package-name: PubnubUWP
-            location: https://github.com/pubnub/c-sharp/releases/tag/v9.4.0
+            location: https://github.com/pubnub/c-sharp/releases/tag/v9.3.0
             requires:
               -
                 name: "Universal Windows Platform Development"

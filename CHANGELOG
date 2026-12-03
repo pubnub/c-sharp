@@ -1,7 +1,3 @@
-v9.4.0 - December 03 2026
------------------------------
-- Added: added IDs of the entities inside a relationship to it's delete event data.
-
 v9.3.0 - November 23 2026
 -----------------------------
 - Added: added entityClassName and entityClassVersion parameters to DataSync Set() operations to support PUT upsert.
