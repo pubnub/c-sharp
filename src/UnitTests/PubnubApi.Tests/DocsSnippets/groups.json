@@ -1,0 +1,9 @@
+{
+  "groups": [
+    { "name": "messaging", "roles": ["open"], "classes": [] },
+    { "name": "getting-started", "roles": ["open", "pam"], "classes": [] },
+    { "name": "access-manager", "roles": ["open", "pam", "datasync"], "classes": [] },
+    { "name": "app-context", "roles": ["open"], "classes": [] },
+    { "name": "datasync", "roles": ["datasync"], "classes": [] }
+  ]
+}
