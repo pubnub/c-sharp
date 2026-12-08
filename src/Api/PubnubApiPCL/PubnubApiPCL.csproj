@@ -14,7 +14,7 @@
 
   <PropertyGroup>
     <PackageId>PubnubPCL</PackageId>
-    <PackageVersion>9.3.1</PackageVersion>
+    <PackageVersion>9.4.0</PackageVersion>
     <Title>PubNub C# .NET SDK</Title>
     <Authors>Pandu Masabathula</Authors>
     <Owners>PubNub</Owners>
@@ -22,7 +22,7 @@
     <PackageIconUrl>http://pubnub.s3.amazonaws.com/2011/powered-by-pubnub/pubnub-icon-600x600.png</PackageIconUrl>
     <PackageRequireLicenseAcceptance>true</PackageRequireLicenseAcceptance>
     <RepositoryUrl>https://github.com/pubnub/c-sharp/</RepositoryUrl>
-    <PackageReleaseNotes>Add a depth limit to CBOR logic used in ParseToken() to prevent potential StackOverflows.</PackageReleaseNotes>
+    <PackageReleaseNotes>Added IDs of the entities inside a relationship to it's delete event data.</PackageReleaseNotes>
 	<PackageProjectUrl>https://www.pubnub.com/docs/sdks/c-sharp</PackageProjectUrl>
     <PackageTags>Pubnub Realtime Real-time Publish-subscribe Pubsub Messaging Occupancy Presence Message-ordering Message-history Chat Long-poll</PackageTags>
     <Description>PubNub SDK for C# .NET. Publish/subscribe messaging over HTTP long-poll with server-assigned message ordering, channel occupancy via Here Now, and message history through Message Persistence.</Description>
