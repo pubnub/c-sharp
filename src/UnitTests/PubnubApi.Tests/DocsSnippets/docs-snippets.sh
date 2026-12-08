@@ -44,23 +44,55 @@ Usage: docs-snippets.sh <command>
 EOF
 }
 
+# Prints the age of a path in seconds. Tries GNU stat (Linux), then BSD stat (macOS).
+path_age() {
+    local mtime
+    mtime="$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || true)"
+    case "$mtime" in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    echo $(( $(date +%s) - mtime ))
+}
+
+# Removes the lock only when pid still names this process.
+release_lock() {
+    if [ "$(cat "$LOCK_DIR/pid" 2>/dev/null || true)" = "$$" ]; then
+        rm -rf "$LOCK_DIR"
+    fi
+}
+
 # Takes the machine-wide lock. The trap releases it on exit.
+# A lock dir is stale only when its pid file names a process that is not running.
+# A lock dir without a pid file is held, unless it is over 60 seconds old.
 acquire_lock() {
     if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-        local holder=""
+        local holder="" age="" reason
         if [ -f "$LOCK_DIR/pid" ]; then
             holder="$(cat "$LOCK_DIR/pid" 2>/dev/null || true)"
         fi
-        if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
-            echo "another live run holds the lock (pid $holder)" >&2
-            exit 2
+        if [ -n "$holder" ]; then
+            if kill -0 "$holder" 2>/dev/null; then
+                echo "another live run holds the lock (pid $holder)" >&2
+                exit 2
+            fi
+            reason="pid $holder is not running"
+        else
+            age="$(path_age "$LOCK_DIR" || true)"
+            if [ -z "$age" ] || [ "$age" -lt 60 ]; then
+                echo "another live run holds the lock (no pid written yet)" >&2
+                exit 2
+            fi
+            reason="no pid written after ${age} seconds"
         fi
-        echo "removing stale lock (pid ${holder:-unknown} is not running)" >&2
+        echo "removing stale lock ($reason)" >&2
         rm -rf "$LOCK_DIR"
         mkdir "$LOCK_DIR" || { echo "could not take the lock $LOCK_DIR" >&2; exit 2; }
     fi
-    echo "$$" > "$LOCK_DIR/pid"
-    trap 'rm -rf "$LOCK_DIR"' EXIT
+    local pid_tmp
+    pid_tmp="$(mktemp "$LOCK_DIR/pid.XXXXXX")"
+    echo "$$" > "$pid_tmp"
+    mv -f "$pid_tmp" "$LOCK_DIR/pid"
+    trap release_lock EXIT
     trap 'exit 130' INT TERM HUP
 }
 

@@ -393,10 +393,11 @@ public class EntitiesDocsTests : DocsSnippetTest
             .ExecuteAsync()
             .ConfigureAwait(false);
         Assertions.NoError(liveWrite.Status, "the live create of the team channel");
-        var liveCurrent = await admin.GetChannelMetadata()
-            .Channel(Resources.SampleTeamChannel)
-            .IncludeCustom(true)
-            .ExecuteAsync()
+        // The live create can take a moment to become readable, so the read waits for it (the 404 was seen right after the create).
+        var liveCurrent = await Wait.Eventually(
+                () => ReadChannelAsync(Resources.SampleTeamChannel),
+                read => !read.Status.Error,
+                "the live create of the team channel to become readable")
             .ConfigureAwait(false);
         Assertions.NoError(liveCurrent.Status, "the live read of the team channel");
         var liveCustom = liveCurrent.Result.Custom ?? new Dictionary<string, object>();
