@@ -857,6 +857,15 @@
     },
     {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/DataSync/DataSyncDocsTests.cs",
+      "id": "memberships_filter_undeclared_field",
+      "class": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests.MembershipsFilterUndeclaredField",
+      "group": "datasync",
+      "role": "datasync",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/DataSync/DataSyncDocsTests.cs",
       "id": "get_memberships_pagination",
       "class": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests.GetMembershipsPagination",
@@ -950,6 +959,24 @@
       "id": "subscribe_to_projection_channels",
       "class": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests.SubscribeToProjectionChannels",
+      "group": "datasync",
+      "role": "datasync",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/DataSync/DataSyncDocsTests.cs",
+      "id": "admin_projection_wildcard",
+      "class": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests.AdminProjectionWildcard",
+      "group": "datasync",
+      "role": "datasync",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/DataSync/DataSyncDocsTests.cs",
+      "id": "combine_datasync_subscriptions",
+      "class": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.DataSync.DataSyncDocsTests.CombineDatasyncSubscriptions",
       "group": "datasync",
       "role": "datasync",
       "mode": "live"

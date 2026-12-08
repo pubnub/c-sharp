@@ -21,9 +21,6 @@ public class EntitiesDocsTests : DocsSnippetTest
 
     private static Pubnub pubnub = null!;
 
-    // Never assigned, as in the sample. The set_uuid_metadata_basic_usage sample reads config.Uuid from it (docs finding 4).
-    private static PNConfiguration config = null!;
-
     private static Pubnub admin = null!;
 
     [SetUp]
@@ -151,51 +148,27 @@ public class EntitiesDocsTests : DocsSnippetTest
     [Test]
     public async Task SetUuidMetadataBasicUsage()
     {
-        // Pinned failure, docs finding 4 (docs-findings-while-writing-tests.md): the sample reads config.Uuid from the
-        // static config field, which no sample assigns, so the sample throws before it sends a request. The test leaves
-        // config unassigned, catches the exception, and asserts its type and that no SetUuidMetadata request was recorded.
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
-        Exception? thrown = null;
-        try
-        {
+        RemoveUuidAfterTest(Resources.SampleMyUuid);
+
         // snippet.set_uuid_metadata_basic_usage
         // Set Metadata for UUID set in the pubnub instance
         PNResult<PNSetUuidMetadataResult> setUuidMetadataResponse = await pubnub.SetUuidMetadata()
-            .Uuid(config.Uuid)
+            .Uuid("my-uuid")
             .Name("John Doe")
             .Email("john.doe@user.com")
             .ExecuteAsync();
         PNSetUuidMetadataResult setUuidMetadataResult = setUuidMetadataResponse.Result;
         PNStatus status = setUuidMetadataResponse.Status;
         // snippet.end
-        }
-        catch (Exception ex)
-        {
-            thrown = ex;
-        }
 
-        Assert.That(thrown, Is.Not.Null, "set_uuid_metadata_basic_usage did not throw with the unassigned config");
-        Assert.That(thrown, Is.TypeOf<NullReferenceException>(),
-            "set_uuid_metadata_basic_usage did not throw NullReferenceException (docs finding 4)");
-        Assert.That(CallsSince(recorder, mark, PNOperationType.PNSetUuidMetadataOperation).Count, Is.EqualTo(0),
-            "the failing sample still sent a SetUuidMetadata request");
-
-        // Live copy: the same write with a user id the test can name, so the metadata is stored and reads back.
-        RemoveUuidAfterTest(Resources.SampleMyUuid);
-        var liveRecorder = DocsClients.RecorderOf(pubnub);
-        var liveMark = liveRecorder.Mark();
-        var live = await pubnub.SetUuidMetadata()
-            .Uuid(Resources.SampleMyUuid)
-            .Name("John Doe")
-            .Email("john.doe@user.com")
-            .ExecuteAsync()
+        var call = await recorder
+            .WaitFor(PNOperationType.PNSetUuidMetadataOperation, RecordTimeout, mark)
             .ConfigureAwait(false);
-        Assertions.NoError(live.Status, "set the uuid metadata with a user id");
-        var liveCall = await liveRecorder
-            .WaitFor(PNOperationType.PNSetUuidMetadataOperation, RecordTimeout, liveMark)
-            .ConfigureAwait(false);
-        Assertions.RecordedOk(liveCall, "the live copy of set_uuid_metadata_basic_usage");
+        Assertions.RecordedOk(call, "set_uuid_metadata_basic_usage");
+        Assertions.NoError(status, "set_uuid_metadata_basic_usage");
+        Assert.That(setUuidMetadataResult, Is.Not.Null, "set_uuid_metadata_basic_usage returned no result");
         var stored = await Wait.Eventually(
                 () => ReadUuidAsync(Resources.SampleMyUuid),
                 read => !read.Status.Error && read.Result?.Email == "john.doe@user.com",
@@ -454,17 +427,16 @@ public class EntitiesDocsTests : DocsSnippetTest
     [Test]
     public async Task RemoveChannelMetadataBasicUsage()
     {
-        // Finding 13 (docs-findings-while-writing-tests.md): the set sample writes my-channel and this sample removes
-        // mychannel. The test seeds both channels, runs the sample, and checks that it removed mychannel and left my-channel.
-        await SeedChannelAsync(Resources.SampleMyChannel, "Sample channel").ConfigureAwait(false);
-        await SeedChannelAsync(Resources.SampleMyChannelNoDash, "Channel to remove").ConfigureAwait(false);
+        // The sample removes my-channel. The test seeds it, and seeds mychannel as a channel the sample must leave alone.
+        await SeedChannelAsync(Resources.SampleMyChannel, "Channel to remove").ConfigureAwait(false);
+        await SeedChannelAsync(Resources.SampleMyChannelNoDash, "Other channel").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
         // snippet.remove_channel_metadata_basic_usage
         // Delete Metadata for a specific channel
         PNResult<PNRemoveChannelMetadataResult> removeChannelMetadataResponse = await pubnub.RemoveChannelMetadata()
-            .Channel("mychannel")
+            .Channel("my-channel")
             .ExecuteAsync();
 
         PNRemoveChannelMetadataResult removeChannelMetadataResult = removeChannelMetadataResponse.Result;
@@ -477,14 +449,14 @@ public class EntitiesDocsTests : DocsSnippetTest
         Assertions.RecordedOk(call, "remove_channel_metadata_basic_usage");
         Assertions.NoError(removeChannelMetadataResponse.Status, "remove_channel_metadata_basic_usage");
         var removed = await Wait.Eventually(
-                () => ReadChannelAsync(Resources.SampleMyChannelNoDash),
+                () => ReadChannelAsync(Resources.SampleMyChannel),
                 read => read.Status.Error && read.Status.StatusCode == 404,
                 "removed channel metadata")
             .ConfigureAwait(false);
         Assert.That(removed.Status.StatusCode, Is.EqualTo(404), "the removed channel metadata is still readable");
-        var kept = await ReadChannelAsync(Resources.SampleMyChannel).ConfigureAwait(false);
-        Assertions.NoError(kept.Status, "read my-channel after the remove sample");
-        Assert.That(kept.Result.Name, Is.EqualTo("Sample channel"), "the remove sample changed my-channel");
+        var kept = await ReadChannelAsync(Resources.SampleMyChannelNoDash).ConfigureAwait(false);
+        Assertions.NoError(kept.Status, "read mychannel after the remove sample");
+        Assert.That(kept.Result.Name, Is.EqualTo("Other channel"), "the remove sample changed mychannel");
     }
 
     [Test]

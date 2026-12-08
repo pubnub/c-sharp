@@ -196,6 +196,12 @@ public static class Resources
     /// <summary>The admin projection channel of the product. The projection sample subscribes to it.</summary>
     public const string SneakerAdminProjection = "__admin__product-sneaker-42";
 
+    /// <summary>The product with a dotted id that the admin projection wildcard sample creates. The janitor removes it by id.</summary>
+    public const string SneakerWildcardProduct = "product.sneaker.43";
+
+    /// <summary>The admin projection wildcard the wildcard sample subscribes to. A name with a star is never cleaned.</summary>
+    public const string SneakerAdminWildcard = "__admin__product.*";
+
     // AppContext
     /// <summary>The user id the App Context samples write and read, with its memberships. The janitor removes its metadata and memberships.</summary>
     public const string SampleMyUuid = "my-uuid";
@@ -324,7 +330,7 @@ public static class Resources
     public static readonly DataSyncIds DataSync = new DataSyncIds(
         Relationships: new[] { BobRelationship },
         Memberships: new[] { AliceMembership },
-        Entities: new[] { SneakerProduct },
+        Entities: new[] { SneakerProduct, SneakerWildcardProduct },
         Users: new[] { SneakerUser, SneakerSeller },
         Channels: new[] { SummerChannel });
 
