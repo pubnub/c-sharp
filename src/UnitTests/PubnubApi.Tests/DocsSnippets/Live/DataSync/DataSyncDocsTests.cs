@@ -219,6 +219,12 @@ public class DataSyncDocsTests : DocsSnippetTest
         // snippet.set_user_basic_usage
         try
         {
+            // Read the user first, so that the eTag in IfMatch is the one the service stores.
+            PNResult<PNDataSyncUserResult> current = await pubnub.DataSync.GetUser(new GetUserParameters
+            {
+                Id = "user-alice",
+            });
+
             PNResult<PNDataSyncUserResult> response = await pubnub.DataSync.SetUser(new SetUserParameters
             {
                 Id = "user-alice",
@@ -228,7 +234,7 @@ public class DataSyncDocsTests : DocsSnippetTest
                     { "name", "Alice B." },
                     { "type", "shopper" },
                 },
-                IfMatch = "AbQdEfGhIjKlMn",
+                IfMatch = current.Result.ETag,
             });
 
             if (!response.Status.Error)
@@ -246,29 +252,11 @@ public class DataSyncDocsTests : DocsSnippetTest
         }
         // snippet.end
 
-        // Pinned failure: the sample's If-Match is the fixed eTag AbQdEfGhIjKlMn, which never matches the stored user.
-        // The service answers 412 Precondition Failed, and the sample prints its error line. The test asserts that failure.
         var call = await recorder.WaitFor(PNOperationType.PNDataSyncUpdateUser, RecordTimeout, mark).ConfigureAwait(false);
-        Assert.That(call.StatusCode, Is.EqualTo(412),
-            "set_user_basic_usage: the fixed If-Match did not fail with 412 Precondition Failed");
-        Assert.That(FirstLine(capture, "Request can't be executed due to error: "), Is.Not.Null,
-            "set_user_basic_usage printed no error line");
-        var stored = await ReadUser(Resources.SneakerUser).ConfigureAwait(false);
-        Assert.That(stored.Payload?["name"]?.ToString(), Is.EqualTo("Alice"), "the failed set changed the stored user");
-
-        // Live copy: the same set with the eTag the service holds, which matches, so the write succeeds.
-        var liveResult = await pubnub.DataSync.SetUser(new SetUserParameters
-        {
-            Id = Resources.SneakerUser,
-            EntityClassVersion = 1,
-            Payload = new Dictionary<string, object>
-            {
-                { "name", "Alice B." },
-                { "type", "shopper" },
-            },
-            IfMatch = stored.ETag,
-        }).ConfigureAwait(false);
-        Assertions.NoError(liveResult.Status, "set the user with the stored eTag");
+        Assertions.RecordedOk(call, "set_user_basic_usage set");
+        Assertions.NoErrorPrinted(capture, "Request can't be executed");
+        Assert.That(capture.Lines.Contains(Resources.SneakerUser), Is.True,
+            "set_user_basic_usage printed no user id");
         var updated = await ReadUser(Resources.SneakerUser).ConfigureAwait(false);
         Assert.That(updated.Payload?["name"]?.ToString(), Is.EqualTo("Alice B."),
             "the set with the stored eTag did not change the user");
@@ -1433,6 +1421,19 @@ public class DataSyncDocsTests : DocsSnippetTest
         using var capture = ConsoleCapture.Start();
         await Arrange().ConfigureAwait(false);
         await SeedUser(Resources.SneakerUser, "Alice", "shopper").ConfigureAwait(false);
+        // The filter index lags behind writes, so the test waits until the seed is listed.
+        await Wait.Eventually(
+            async () =>
+            {
+                var listed = await server.DataSync.GetUsers(new GetUsersParameters
+                {
+                    Filter = "name LIKE \"*Alice*\"",
+                }).ConfigureAwait(false);
+                return listed.Result?.Data.Count ?? 0;
+            },
+            count => count >= 1,
+            "the filter index shows the seeded user",
+            describe: () => "the seeded user " + Resources.SneakerUser + " is missing from the filter answer").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
@@ -1563,6 +1564,19 @@ public class DataSyncDocsTests : DocsSnippetTest
         using var capture = ConsoleCapture.Start();
         await Arrange().ConfigureAwait(false);
         await SeedChannel().ConfigureAwait(false);
+        // The filter index lags behind writes, so the test waits until the seed is listed.
+        await Wait.Eventually(
+            async () =>
+            {
+                var listed = await server.DataSync.GetChannels(new GetChannelsParameters
+                {
+                    Filter = "name LIKE \"*Sale*\"",
+                }).ConfigureAwait(false);
+                return listed.Result?.Data.Count ?? 0;
+            },
+            count => count >= 1,
+            "the filter index shows the seeded channel",
+            describe: () => "the seeded channel " + Resources.SummerChannel + " is missing from the filter answer").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
@@ -1693,7 +1707,7 @@ public class DataSyncDocsTests : DocsSnippetTest
     {
         using var capture = ConsoleCapture.Start();
         await Arrange().ConfigureAwait(false);
-        await SeedMembership("viewer").ConfigureAwait(false);
+        await SeedMembership("viewer", "active").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
@@ -1703,7 +1717,7 @@ public class DataSyncDocsTests : DocsSnippetTest
             PNResult<PNDataSyncMembershipsListResult> response = await pubnub.DataSync.GetMemberships(new GetMembershipsParameters
             {
                 UserId = "user-alice",
-                FilterFast = "role == \"viewer\"",
+                FilterFast = "status == \"active\"",
             });
 
             if (!response.Status.Error)
@@ -1721,22 +1735,10 @@ public class DataSyncDocsTests : DocsSnippetTest
         }
         // snippet.end
 
-        // Pinned failure: the membership filter cannot use the payload field role. The service answers 400 with DS-1001
-        // (Unknown field: role), and the sample prints its error line. The test asserts that failure.
         var call = await recorder.WaitFor(PNOperationType.PNDataSyncGetMemberships, RecordTimeout, mark).ConfigureAwait(false);
-        Assert.That(call.StatusCode, Is.EqualTo(400),
-            "get_memberships_filter_fast: the payload field filter did not fail with 400 Bad Request");
-        Assert.That(string.Join("\n", capture.Lines).Contains("DS-1001"), Is.True,
-            "get_memberships_filter_fast printed no DS-1001 error");
-
-        // Live copy: the same list filtered on id, which the service accepts for memberships.
-        var liveResult = await pubnub.DataSync.GetMemberships(new GetMembershipsParameters
-        {
-            UserId = Resources.SneakerUser,
-            FilterFast = $"id == \"{Resources.AliceMembership}\"",
-        }).ConfigureAwait(false);
-        Assertions.NoError(liveResult.Status, "get_memberships_filter_fast live copy");
-        Assert.That(liveResult.Result.Data.Count, Is.EqualTo(1), "the live filter by id did not return one membership");
+        Assertions.RecordedOk(call, "get_memberships_filter_fast list");
+        Assertions.NoErrorPrinted(capture, "Request can't be executed");
+        Assert.That(capture.Lines.Contains("1"), Is.True, "get_memberships_filter_fast did not print a count of 1");
     }
 
     [Test]
@@ -1744,7 +1746,22 @@ public class DataSyncDocsTests : DocsSnippetTest
     {
         using var capture = ConsoleCapture.Start();
         await Arrange().ConfigureAwait(false);
-        await SeedMembership("moderator").ConfigureAwait(false);
+        await SeedMembership("moderator", "active").ConfigureAwait(false);
+        // The filter is answered by an index that can lag behind a write, so the test waits until the same filter, read with
+        // the server client, finds the seeded membership before the sample runs.
+        await Wait.Eventually(
+            async () =>
+            {
+                var listed = await server.DataSync.GetMemberships(new GetMembershipsParameters
+                {
+                    ChannelId = Resources.SummerChannel,
+                    Filter = "status LIKE \"*act*\"",
+                }).ConfigureAwait(false);
+                return listed.Result?.Data.Count ?? 0;
+            },
+            count => count >= 1,
+            "the filter index shows the seeded membership",
+            describe: () => "the seeded membership " + Resources.AliceMembership + " is missing from the filter answer").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
@@ -1754,7 +1771,7 @@ public class DataSyncDocsTests : DocsSnippetTest
             PNResult<PNDataSyncMembershipsListResult> response = await pubnub.DataSync.GetMemberships(new GetMembershipsParameters
             {
                 ChannelId = "channel-summer-sale",
-                Filter = "role LIKE \"*mod*\"",
+                Filter = "status LIKE \"*act*\"",
             });
 
             if (!response.Status.Error)
@@ -1772,22 +1789,59 @@ public class DataSyncDocsTests : DocsSnippetTest
         }
         // snippet.end
 
-        // Pinned failure: the membership filter cannot use the payload field role. The service answers 400 with DS-1001
-        // (Unknown field: role), and the sample prints its error line. The test asserts that failure.
         var call = await recorder.WaitFor(PNOperationType.PNDataSyncGetMemberships, RecordTimeout, mark).ConfigureAwait(false);
-        Assert.That(call.StatusCode, Is.EqualTo(400),
-            "get_memberships_filter: the payload field filter did not fail with 400 Bad Request");
-        Assert.That(string.Join("\n", capture.Lines).Contains("DS-1001"), Is.True,
-            "get_memberships_filter printed no DS-1001 error");
+        Assertions.RecordedOk(call, "get_memberships_filter list");
+        Assertions.NoErrorPrinted(capture, "Request can't be executed");
+        Assert.That(capture.Lines.Contains("1"), Is.True, "get_memberships_filter did not print a count of 1");
+    }
 
-        // Live copy: the same list filtered on id, which the service accepts for memberships.
-        var liveResult = await pubnub.DataSync.GetMemberships(new GetMembershipsParameters
+    [Test]
+    public async Task MembershipsFilterUndeclaredField()
+    {
+        using var capture = ConsoleCapture.Start();
+        await Arrange().ConfigureAwait(false);
+        await SeedMembership("moderator", "active").ConfigureAwait(false);
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.memberships_filter_undeclared_field
+        try
         {
-            ChannelId = Resources.SummerChannel,
-            Filter = $"id == \"{Resources.AliceMembership}\"",
-        }).ConfigureAwait(false);
-        Assertions.NoError(liveResult.Status, "get_memberships_filter live copy");
-        Assert.That(liveResult.Result.Data.Count, Is.EqualTo(1), "the live filter by id did not return one membership");
+            // "role" is a membership payload field that the membership class does not declare
+            PNResult<PNDataSyncMembershipsListResult> response = await pubnub.DataSync.GetMemberships(new GetMembershipsParameters
+            {
+                ChannelId = "channel-summer-sale",
+                Filter = "role == \"moderator\""
+            });
+
+            if (!response.Status.Error)
+            {
+                Console.WriteLine(response.Result.Data.Count);
+            }
+            else
+            {
+                Console.WriteLine($"Refused: status {response.Status.StatusCode}, {response.Status.ErrorData.Information}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Request cannot be executed due to error: {ex.Message}");
+        }
+        // snippet.end
+
+        // Pinned refusal, observed live: the membership filter cannot use the payload field role. The service refuses it
+        // with DS-1001 (Unknown field: role). It answered the same request with 500 in one run and 400 in two. In the run
+        // that failed on the status check, the HTTP status on the wire and the status the SDK printed differed.
+        var call = await recorder.WaitFor(PNOperationType.PNDataSyncGetMemberships, RecordTimeout, mark).ConfigureAwait(false);
+        Assert.That(call.StatusCode is 400 or 500, Is.True,
+            "memberships_filter_undeclared_field: the recorded refusal was neither 400 nor 500 as observed");
+        Assert.That(capture.Lines.Any(line => line.StartsWith("Refused: status 400,", StringComparison.Ordinal)
+                || line.StartsWith("Refused: status 500,", StringComparison.Ordinal)), Is.True,
+            "memberships_filter_undeclared_field printed no refusal line with status 400 or 500");
+        Assert.That(string.Join("\n", capture.Lines).Contains("DS-1001"), Is.True,
+            "memberships_filter_undeclared_field printed no DS-1001 error");
+        Assert.That(string.Join("\n", capture.Lines).Contains("Unknown field: role"), Is.True,
+            "memberships_filter_undeclared_field printed no Unknown field: role message");
     }
 
     [Test]
@@ -2002,19 +2056,25 @@ public class DataSyncDocsTests : DocsSnippetTest
         // snippet.update_entity_multiple_operations
         try
         {
+            // Read the product first, so that the eTag in IfMatch is the one the service stores.
+            PNResult<PNDataSyncEntityResult> current = await pubnub.DataSync.GetEntity(new GetEntityParameters
+            {
+                Id = "product-sneaker-42",
+            });
+
             PNResult<PNDataSyncEntityResult> response = await pubnub.DataSync.UpdateEntity(new UpdateEntityParameters
             {
                 Id = "product-sneaker-42",
                 Operations = new List<JsonPatchOperation>
                 {
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Test, Path = "/payload/stock", Value = 8 },
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Replace, Path = "/payload/price", Value = 74.99 },
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Add, Path = "/payload/tags/-", Value = "clearance" },
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Remove, Path = "/payload/legacy/field" },
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Move, Path = "/payload/displayName", From = "/payload/legacyName" },
-                    new JsonPatchOperation { Op = JsonPatchOperationType.Copy, Path = "/payload/previousName", From = "/payload/displayName" },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Test, Path = "/payload/stock", Value = 8 },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Replace, Path = "/payload/price", Value = 74.99 },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Add, Path = "/payload/tags/-", Value = "clearance" },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Remove, Path = "/payload/legacy/field" },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Move, Path = "/payload/displayName", From = "/payload/legacyName" },
+                new JsonPatchOperation { Op = JsonPatchOperationType.Copy, Path = "/payload/previousName", From = "/payload/displayName" },
                 },
-                IfMatch = "StUvWxYzAbCdEf",
+                IfMatch = current.Result.ETag,
             });
 
             if (!response.Status.Error)
@@ -2032,33 +2092,11 @@ public class DataSyncDocsTests : DocsSnippetTest
         }
         // snippet.end
 
-        // Pinned failure: the sample's If-Match is the fixed eTag StUvWxYzAbCdEf, which never matches the stored product.
-        // The service answers 412 Precondition Failed before it applies the operations, and the sample prints its error line.
         var call = await recorder.WaitFor(PNOperationType.PNDataSyncPatchEntity, RecordTimeout, mark).ConfigureAwait(false);
-        Assert.That(call.StatusCode, Is.EqualTo(412),
-            "update_entity_multiple_operations: the fixed If-Match did not fail with 412 Precondition Failed");
-        Assert.That(FirstLine(capture, "Request can't be executed due to error: "), Is.Not.Null,
-            "update_entity_multiple_operations printed no error line");
-        var unchanged = await ReadEntity(Resources.SneakerProduct).ConfigureAwait(false);
-        Assert.That(Convert.ToDouble(unchanged.Payload?["price"], CultureInfo.InvariantCulture), Is.EqualTo(79.99),
-            "the failed patch changed the stored price");
-
-        // Live copy: the same six operations with the eTag the service holds, which matches, so they apply in order.
-        var liveResult = await pubnub.DataSync.UpdateEntity(new UpdateEntityParameters
-        {
-            Id = Resources.SneakerProduct,
-            Operations = new List<JsonPatchOperation>
-            {
-                new JsonPatchOperation { Op = JsonPatchOperationType.Test, Path = "/payload/stock", Value = 8 },
-                new JsonPatchOperation { Op = JsonPatchOperationType.Replace, Path = "/payload/price", Value = 74.99 },
-                new JsonPatchOperation { Op = JsonPatchOperationType.Add, Path = "/payload/tags/-", Value = "clearance" },
-                new JsonPatchOperation { Op = JsonPatchOperationType.Remove, Path = "/payload/legacy/field" },
-                new JsonPatchOperation { Op = JsonPatchOperationType.Move, Path = "/payload/displayName", From = "/payload/legacyName" },
-                new JsonPatchOperation { Op = JsonPatchOperationType.Copy, Path = "/payload/previousName", From = "/payload/displayName" },
-            },
-            IfMatch = unchanged.ETag,
-        }).ConfigureAwait(false);
-        Assertions.NoError(liveResult.Status, "apply the operations with the stored eTag");
+        Assertions.RecordedOk(call, "update_entity_multiple_operations patch");
+        Assertions.NoErrorPrinted(capture, "Request can't be executed");
+        Assert.That(capture.Lines.Contains(Resources.SneakerProduct), Is.True,
+            "update_entity_multiple_operations printed no product id");
         var applied = await ReadEntity(Resources.SneakerProduct).ConfigureAwait(false);
         Assert.That(Convert.ToDouble(applied.Payload?["price"], CultureInfo.InvariantCulture), Is.EqualTo(74.99),
             "the replace did not apply");
@@ -2159,6 +2197,20 @@ public class DataSyncDocsTests : DocsSnippetTest
         using var capture = ConsoleCapture.Start();
         await Arrange().ConfigureAwait(false);
         await SeedOwnership("gold").ConfigureAwait(false);
+        // The filter index lags behind writes, so the test waits until the seed is listed.
+        await Wait.Eventually(
+            async () =>
+            {
+                var listed = await server.DataSync.GetRelationships(new GetRelationshipsParameters
+                {
+                    RelationshipClass = "ProductOwner",
+                    Filter = "!(tier == \"platinum\")",
+                }).ConfigureAwait(false);
+                return listed.Result?.Data.Count ?? 0;
+            },
+            count => count >= 1,
+            "the filter index shows the seeded relationship",
+            describe: () => "the seeded relationship " + Resources.BobRelationship + " is missing from the filter answer").ConfigureAwait(false);
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
@@ -2333,6 +2385,120 @@ public class DataSyncDocsTests : DocsSnippetTest
             timeout: ReceiveTimeout).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task AdminProjectionWildcard()
+    {
+        using var capture = ConsoleCapture.Start();
+        await Arrange().ConfigureAwait(false);
+        var connected = Statuses.Connected(pubnub, new[] { Resources.SneakerAdminWildcard });
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.admin_projection_wildcard
+        // Register the listener first, then subscribe to admin projections of ids that start with "product."
+        pubnub.AddListener(new SubscribeCallbackExt(
+            (Pubnub pn, PNDataSyncEventResult dataSyncEvent) =>
+            {
+                Console.WriteLine($"{dataSyncEvent.Event} {dataSyncEvent.Channel}");
+            },
+            (Pubnub pn, PNStatus status) => { }));
+
+        pubnub.Subscribe<object>()
+            .Channels(new string[] { "__admin__product.*" })
+            .Execute();
+
+        // A new entity with a dotted id publishes its admin projection on __admin__product.sneaker.43
+        PNResult<PNDataSyncEntityResult> created = await pubnub.DataSync.CreateEntity(new CreateEntityParameters
+        {
+            Id = "product.sneaker.43",
+            EntityClass = "product",
+            EntityClassVersion = 1,
+            Payload = new Dictionary<string, object> { { "name", "Retro Sneaker" }, { "price", 89.99 } }
+        });
+
+        if (created.Status.Error)
+        {
+            Console.WriteLine($"Request can't be executed due to error: {created.Status.ErrorData.Information}");
+        }
+        else
+        {
+            Console.WriteLine($"Created {created.Result.Id}");
+        }
+        // snippet.end
+
+        var call = await recorder.WaitFor(PNOperationType.PNDataSyncCreateEntity, RecordTimeout, mark).ConfigureAwait(false);
+        Assertions.RecordedOk(call, "admin_projection_wildcard create");
+        Assertions.NoError(created.Status, "admin_projection_wildcard create");
+        Assert.That(created.Result.Id, Is.EqualTo(Resources.SneakerWildcardProduct),
+            "the created entity has another id");
+        var connectedStatus = await connected.ConfigureAwait(false);
+        Assert.That(connectedStatus.Error, Is.False,
+            "the admin projection wildcard subscription reported an error status");
+        Assertions.NoErrorPrinted(capture, "Request can't be executed");
+        Assert.That(capture.Lines.Contains("Created " + Resources.SneakerWildcardProduct), Is.True,
+            "the sample printed no created id");
+
+        // The wildcard listener prints the event of the admin projection of the new entity.
+        await Wait.Eventually(
+            () => Task.FromResult(capture.Lines.Contains("create __admin__" + Resources.SneakerWildcardProduct)),
+            found => found,
+            "the wildcard listener create line",
+            timeout: ReceiveTimeout).ConfigureAwait(false);
+    }
+
+    [Test]
+    public async Task CombineDatasyncSubscriptions()
+    {
+        using var capture = ConsoleCapture.Start();
+        await Arrange().ConfigureAwait(false);
+        await SeedUser(Resources.SneakerUser, "Alice", "shopper").ConfigureAwait(false);
+        await SeedProduct(89.99, 12).ConfigureAwait(false);
+        var connected = Statuses.Connected(pubnub, new[] { Resources.SneakerUser, Resources.SneakerProduct });
+
+        // snippet.combine_datasync_subscriptions
+        // One listener for a user and an entity
+        SubscribeCallbackExt listener = new SubscribeCallbackExt(
+            (Pubnub pn, PNDataSyncEventResult dataSyncEvent) =>
+            {
+                Console.WriteLine($"{dataSyncEvent.Event} {dataSyncEvent.Type} on {dataSyncEvent.Channel}");
+            },
+            (Pubnub pn, PNStatus status) => { });
+
+        Subscription userSubscription = pubnub.Channel("user-alice").Subscription();
+        Subscription entitySubscription = pubnub.Channel("product-sneaker-42").Subscription();
+
+        // Combine the two subscriptions into one set, then listen and subscribe on the set
+        SubscriptionSet subscriptionSet = userSubscription.Add(entitySubscription);
+        subscriptionSet.AddListener(listener);
+        subscriptionSet.Subscribe<object>();
+        // snippet.end
+
+        var connectedStatus = await connected.ConfigureAwait(false);
+        Assert.That(connectedStatus.Error, Is.False, "the combined subscriptions reported an error status");
+
+        // A change to the user and a change to the product both reach the one listener, which prints the channel of each event.
+        var userUpdate = await server.DataSync.UpdateUser(new UpdateUserParameters
+        {
+            Id = Resources.SneakerUser,
+            Operations = new List<JsonPatchOperation>
+            {
+                new JsonPatchOperation { Op = JsonPatchOperationType.Replace, Path = "/payload/name", Value = "Alice B." },
+            },
+        }).ConfigureAwait(false);
+        Assertions.NoError(userUpdate.Status, "update the user of the combined subscription");
+        await SetProductPrice(999).ConfigureAwait(false);
+        await Wait.Eventually(
+            () => Task.FromResult(capture.Lines.Any(line => line.EndsWith(" on " + Resources.SneakerUser, StringComparison.Ordinal))),
+            found => found,
+            "the user event line",
+            timeout: ReceiveTimeout).ConfigureAwait(false);
+        await Wait.Eventually(
+            () => Task.FromResult(capture.Lines.Any(line => line.EndsWith(" on " + Resources.SneakerProduct, StringComparison.Ordinal))),
+            found => found,
+            "the product event line",
+            timeout: ReceiveTimeout).ConfigureAwait(false);
+    }
+
     // Setup, cleanup and checks outside the samples
 
     /// <summary>Grants the sample's client a token for the DataSync objects of the samples, then removes the fixed objects.</summary>
@@ -2354,6 +2520,7 @@ public class DataSyncDocsTests : DocsSnippetTest
             {
                 { Resources.SneakerProduct, new PNTokenAuthValues { Read = true } },
                 { Resources.SneakerAdminProjection, new PNTokenAuthValues { Read = true } },
+                { Resources.SneakerUser, new PNTokenAuthValues { Read = true } },
                 { Resources.SummerChannel, DataSyncAccess() },
             },
             Users = new Dictionary<string, PNTokenAuthValues>
@@ -2363,13 +2530,20 @@ public class DataSyncDocsTests : DocsSnippetTest
             },
             DataSync = new PNDataSyncTokenScopes
             {
-                Entities = new Dictionary<string, PNTokenAuthValues> { { Resources.SneakerProduct, DataSyncAccess() } },
+                Entities = new Dictionary<string, PNTokenAuthValues> { { Resources.SneakerProduct, DataSyncAccess() }, { Resources.SneakerWildcardProduct, DataSyncAccess() } },
                 Relationships = new Dictionary<string, PNTokenAuthValues> { { Resources.BobRelationship, DataSyncAccess() } },
                 Memberships = new Dictionary<string, PNTokenAuthValues> { { Resources.AliceMembership, DataSyncAccess() } },
             },
         };
+        var patterns = new PNTokenPatterns
+        {
+            Channels = new Dictionary<string, PNTokenAuthValues>
+            {
+                { Resources.SneakerAdminWildcard, new PNTokenAuthValues { Read = true } },
+            },
+        };
         var granted = await Retry.Transient(
-            () => server.GrantToken().TTL(15).AuthorizedUuid(Resources.DefaultUser).Resources(resources).ExecuteAsync(),
+            () => server.GrantToken().TTL(15).AuthorizedUuid(Resources.DefaultUser).Resources(resources).Patterns(patterns).ExecuteAsync(),
             "grant the DataSync sample token").ConfigureAwait(false);
         Assertions.NoError(granted.Status, "grant the DataSync sample token");
         return granted.Result.Token;
@@ -2388,6 +2562,7 @@ public class DataSyncDocsTests : DocsSnippetTest
             await RemoveRelationship(Resources.BobRelationship).ConfigureAwait(false),
             await RemoveMembership(Resources.AliceMembership).ConfigureAwait(false),
             await RemoveEntity(Resources.SneakerProduct).ConfigureAwait(false),
+            await RemoveEntity(Resources.SneakerWildcardProduct).ConfigureAwait(false),
             await RemoveUser(Resources.SneakerUser).ConfigureAwait(false),
             await RemoveUser(Resources.SneakerSeller).ConfigureAwait(false),
             await RemoveChannel(Resources.SummerChannel).ConfigureAwait(false),
@@ -2431,8 +2606,8 @@ public class DataSyncDocsTests : DocsSnippetTest
         Assertions.NoError(created.Status, "seed the channel " + Resources.SummerChannel);
     }
 
-    /// <summary>Seeds the user and the channel of the membership, then the membership with the given role.</summary>
-    private static async Task SeedMembership(string role)
+    /// <summary>Seeds the user and the channel of the membership, then the membership with the given role and status.</summary>
+    private static async Task SeedMembership(string role, string? status = null)
     {
         await SeedUser(Resources.SneakerUser, "Alice", "shopper").ConfigureAwait(false);
         await SeedChannel().ConfigureAwait(false);
@@ -2443,6 +2618,7 @@ public class DataSyncDocsTests : DocsSnippetTest
                 ChannelId = Resources.SummerChannel,
                 UserId = Resources.SneakerUser,
                 MembershipClassVersion = 1,
+                Status = status,
                 Payload = new Dictionary<string, object> { { "role", role } },
             }),
             () => server.DataSync.GetMembership(new GetMembershipParameters { Id = Resources.AliceMembership }),
