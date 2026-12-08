@@ -194,6 +194,9 @@ public sealed class SnippetRegion
 
     /// <summary>The reason given in a compile-only lint comment.</summary>
     public string LintNote { get; internal set; } = "";
+
+    /// <summary>The reason given in a no-request lint comment after the end marker, or empty.</summary>
+    public string NoRequestNote { get; internal set; } = "";
 }
 
 /// <summary>Everything the scan found: files, regions, test classes and the scan findings.</summary>
@@ -239,6 +242,7 @@ public static class SnippetScan
     private static readonly Regex AttributeBlock = new(@"\[[^\[\]]*\]");
     private static readonly Regex UsedBy = new(@"^// lint: used-by ([A-Za-z_]\w*)$");
     private static readonly Regex CompileOnly = new(@"^// lint: compile-only (\S.*)$");
+    private static readonly Regex NoRequest = new(@"^// lint: no-request (\S.*)$");
 
     /// <summary>The DocsSnippets folder under a repository root.</summary>
     public static string ProjectDir(string repoRoot) =>
@@ -704,6 +708,14 @@ public static class SnippetScan
 
     private static void ResolveMode(ScannedFile file, SnippetRegion region, IReadOnlyList<SnippetException> exceptions)
     {
+        // A no-request comment after the end marker says the region sends no request, so a catch in it needs no wait (M7).
+        var following = region.EndLine + 1 < file.Lines.Length ? file.Lines[region.EndLine + 1].Trim() : "";
+        var noRequest = NoRequest.Match(following);
+        if (noRequest.Success)
+        {
+            region.NoRequestNote = noRequest.Groups[1].Value.Trim();
+        }
+
         if (region.Context == RegionContext.Method)
         {
             if (region.Method!.IsTest)

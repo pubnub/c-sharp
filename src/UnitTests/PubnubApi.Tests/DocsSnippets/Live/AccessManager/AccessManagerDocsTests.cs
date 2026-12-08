@@ -599,6 +599,391 @@ public class AccessManagerDocsTests : DocsSnippetTest
     }
 
     [Test]
+    public async Task LegacyAuthorizedUuidAlias()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.legacy_authorized_uuid_alias
+        // Both grants use the deprecated spaces scope
+        PNTokenResources spaces = new PNTokenResources
+        {
+            Spaces = new Dictionary<string, PNTokenAuthValues>
+            {
+                { "my-space", new PNTokenAuthValues { Read = true } }
+            }
+        };
+
+        PNResult<PNAccessManagerTokenResult> byUuid = await pubnub.GrantToken()
+            .TTL(15)
+            .AuthorizedUuid("alice")
+            .Resources(spaces)
+            .ExecuteAsync();
+
+        PNResult<PNAccessManagerTokenResult> byUserId = await pubnub.GrantToken()
+            .TTL(15)
+            .AuthorizedUserId("alice")
+            .Resources(spaces)
+            .ExecuteAsync();
+
+        if (!byUuid.Status.Error && !byUserId.Status.Error)
+        {
+            PNTokenContent uuidToken = pubnub.ParseToken(byUuid.Result.Token);
+            PNTokenContent userIdToken = pubnub.ParseToken(byUserId.Result.Token);
+            Console.WriteLine($"Same owner: {uuidToken.AuthorizedUuid == userIdToken.AuthorizedUuid}");
+        }
+
+        // Passing both names is refused locally, before any request is sent
+        try
+        {
+            pubnub.GrantToken().AuthorizedUuid("alice").AuthorizedUserId("alice");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ex.Message);
+        }
+        // snippet.end
+
+        // Both grants are checked by the requests they made. The refused call is local, so the test checks its message.
+        var firstGrant = await recorder
+            .WaitFor(PNOperationType.PNAccessManagerGrantToken, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        var secondGrant = await recorder
+            .WaitFor(PNOperationType.PNAccessManagerGrantToken, RecordTimeout, firstGrant.Index + 1)
+            .ConfigureAwait(false);
+        RevokeAfter(pubnub, "revoke the uuid alias token", byUuid.Result?.Token);
+        RevokeAfter(pubnub, "revoke the user id alias token", byUserId.Result?.Token);
+        Assertions.RecordedOk(firstGrant, "legacy_authorized_uuid_alias grant by uuid");
+        Assertions.RecordedOk(secondGrant, "legacy_authorized_uuid_alias grant by user id");
+        Assertions.NoError(byUuid.Status, "grant by the uuid name");
+        Assertions.NoError(byUserId.Status, "grant by the user id name");
+        Assert.That(pubnub.ParseToken(byUuid.Result?.Token ?? string.Empty)?.AuthorizedUuid, Is.EqualTo("alice"),
+            "the token granted by the uuid name has another owner");
+        Assert.That(pubnub.ParseToken(byUserId.Result?.Token ?? string.Empty)?.AuthorizedUuid, Is.EqualTo("alice"),
+            "the token granted by the user id name has another owner");
+        Assert.That(capture.Lines.Contains("Same owner: True"), Is.True,
+            "legacy_authorized_uuid_alias did not print that both tokens have one owner");
+        Assert.That(capture.Lines.Contains("Either UUID or UserId can be used. Not both."), Is.True,
+            "legacy_authorized_uuid_alias did not print the refusal of the two names");
+    }
+
+    [Test]
+    public async Task LegacyGrantMixingScopeErrors()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.legacy_grant_mixing_scope_errors
+        // Channels (current scope) and Spaces (deprecated scope) in one grant
+        try
+        {
+            await pubnub.GrantToken()
+                .TTL(15)
+                .Resources(new PNTokenResources
+                {
+                    Channels = new Dictionary<string, PNTokenAuthValues>
+                    {
+                        { "my-channel", new PNTokenAuthValues { Read = true } }
+                    },
+                    Spaces = new Dictionary<string, PNTokenAuthValues>
+                    {
+                        { "my-space", new PNTokenAuthValues { Read = true } }
+                    }
+                })
+                .ExecuteAsync();
+        }
+        catch (ArgumentException ex)
+        {
+            // Thrown by Resources(), so no request is sent
+            Console.WriteLine($"Refused locally: {ex.Message}");
+        }
+        // snippet.end
+        // lint: no-request Resources() throws in the builder, before any request, so the test checks that no grant was recorded
+
+        Assert.That(capture.Lines.Contains("Refused locally: Either Channels or Spaces can be used. Not both."), Is.True,
+            "legacy_grant_mixing_scope_errors did not print the local refusal of the mixed scopes");
+        Assert.That(GrantsSince(recorder, mark), Is.EqualTo(0),
+            "a grant that mixes the channel and space scopes reached the service");
+    }
+
+    [Test]
+    public async Task SetTokenPublishScopes()
+    {
+        // Alice's client is named alice, because a token grants its own owner only. Bob's client is named bob. Both have no
+        // secret key. The server client grants the tokens outside the markers, then the sample sets Alice's on her client.
+        var server = DocsClients.Server(Role.Pam);
+        pubnub = DocsClients.Recording(Role.Pam, "alice");
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var aliceGrant = await Retry.Transient(
+            () => server.GrantToken()
+                .TTL(1)
+                .AuthorizedUuid("alice")
+                .Resources(new PNTokenResources
+                {
+                    Channels = new Dictionary<string, PNTokenAuthValues>
+                    {
+                        { Resources.RoomAlice, new PNTokenAuthValues { Read = true, Write = true } },
+                    },
+                })
+                .ExecuteAsync(),
+            "grant Alice's room token").ConfigureAwait(false);
+        Assertions.NoError(aliceGrant.Status, "grant Alice's room token");
+        RevokeAfter(server, "revoke Alice's room token", aliceGrant.Result?.Token);
+        var mark = recorder.Mark();
+
+#nullable disable
+        // snippet.set_token_publish_scopes
+        if (aliceGrant.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(aliceGrant.Status));
+            return;
+        }
+
+        // Client: Alice sets her token, then publishes to her room and to another room
+        pubnub.SetAuthToken(aliceGrant.Result.Token);
+
+        PNResult<PNPublishResult> ownRoom = await pubnub.Publish()
+            .Channel("room-alice")
+            .Message("Hello from Alice")
+            .ExecuteAsync();
+
+        PNResult<PNPublishResult> otherRoom = await pubnub.Publish()
+            .Channel("room-bob")
+            .Message("Hello from Alice")
+            .ExecuteAsync();
+
+        Console.WriteLine($"Own room error: {ownRoom.Status.Error}");
+        Console.WriteLine($"Other room error: {otherRoom.Status.Error}, status {otherRoom.Status.StatusCode}");
+        // snippet.end
+#nullable restore
+
+        var ownCall = await recorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark,
+                call => call.Path.Contains(Resources.RoomAlice, StringComparison.Ordinal))
+            .ConfigureAwait(false);
+        var otherCall = await recorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark,
+                call => call.Path.Contains(Resources.RoomBob, StringComparison.Ordinal))
+            .ConfigureAwait(false);
+        Assertions.NoError(ownRoom.Status, "Alice's publish to her own room");
+        Assertions.RecordedOk(ownCall, "Alice's publish to her own room");
+        Assert.That(otherRoom.Status.Error, Is.True, "Alice's publish to another room was not refused");
+        Assert.That(otherRoom.Status.StatusCode, Is.EqualTo(403), "Alice's publish to another room was not 403");
+        Assert.That(otherRoom.Status.Category, Is.EqualTo(PNStatusCategory.PNAccessDeniedCategory),
+            "Alice's publish to another room has another category");
+        Assert.That(otherCall.StatusCode, Is.EqualTo(403), "the recorded publish to another room was not 403");
+
+        // Bob holds a read only token for his room. The write with it is refused, on a client without the secret key.
+        var bob = DocsClients.Recording(Role.Pam, "bob");
+        var bobRecorder = DocsClients.RecorderOf(bob);
+        var bobGrant = await Retry.Transient(
+            () => server.GrantToken()
+                .TTL(1)
+                .AuthorizedUuid("bob")
+                .Resources(new PNTokenResources
+                {
+                    Channels = new Dictionary<string, PNTokenAuthValues>
+                    {
+                        { Resources.RoomBob, new PNTokenAuthValues { Read = true } },
+                    },
+                })
+                .ExecuteAsync(),
+            "grant Bob's read only token").ConfigureAwait(false);
+        Assertions.NoError(bobGrant.Status, "grant Bob's read only token");
+        RevokeAfter(server, "revoke Bob's read only token", bobGrant.Result?.Token);
+        bob.SetAuthToken(bobGrant.Result?.Token ?? string.Empty);
+        var bobMark = bobRecorder.Mark();
+        var bobPublish = await bob.Publish()
+            .Channel(Resources.RoomBob)
+            .Message("Hello from Bob")
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        var bobCall = await bobRecorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, bobMark)
+            .ConfigureAwait(false);
+        Assert.That(bobPublish.Status.Error, Is.True, "Bob's publish with a read only token was not refused");
+        Assert.That(bobCall.StatusCode, Is.EqualTo(403), "Bob's publish with a read only token was not 403");
+    }
+
+    [Test]
+    public async Task GrantTokenLocalErrors()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.grant_token_local_errors
+        // Refused by Resources(): Channels and Spaces in one grant
+        try
+        {
+            pubnub.GrantToken().Resources(new PNTokenResources
+            {
+                Channels = new Dictionary<string, PNTokenAuthValues>
+                {
+                    { "my-channel", new PNTokenAuthValues { Read = true } }
+                },
+                Spaces = new Dictionary<string, PNTokenAuthValues>
+                {
+                    { "my-space", new PNTokenAuthValues { Read = true } }
+                }
+            });
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Refused: {ex.Message}");
+        }
+
+        // Refused when the grant runs: no TTL was set
+        try
+        {
+            await pubnub.GrantToken()
+                .AuthorizedUuid("alice")
+                .Resources(new PNTokenResources
+                {
+                    Channels = new Dictionary<string, PNTokenAuthValues>
+                    {
+                        { "my-channel", new PNTokenAuthValues { Read = true } }
+                    }
+                })
+                .ExecuteAsync();
+        }
+        catch (MissingMemberException ex)
+        {
+            Console.WriteLine($"Refused: {ex.Message}");
+        }
+        // snippet.end
+        // lint: no-request both refusals throw before any request, so the test checks that no grant was recorded
+
+        Assert.That(capture.Lines.Count(line => line.StartsWith("Refused: ", StringComparison.Ordinal)), Is.EqualTo(2),
+            "grant_token_local_errors did not print both refusals");
+        Assert.That(capture.Lines.Contains("Refused: Either Channels or Spaces can be used. Not both."), Is.True,
+            "grant_token_local_errors did not print the refusal of the mixed scopes");
+        Assert.That(GrantsSince(recorder, mark), Is.EqualTo(0),
+            "a refused grant created a token: a grant request was recorded");
+    }
+
+    [Test]
+    public async Task AccessDeniedWithoutToken()
+    {
+        // The client has no secret key and never receives a token. Its user id is the default one of the support clients.
+        pubnub = DocsClients.Recording(Role.Pam);
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.access_denied_without_token
+        // This client never received a token. The secured channel refuses the publish.
+        PNResult<PNPublishResult> response = await pubnub.Publish()
+            .Channel("secure-channel")
+            .Message("Hello")
+            .ExecuteAsync();
+
+        if (response.Status.Error)
+        {
+            Console.WriteLine($"Denied with status {response.Status.StatusCode}, category {response.Status.Category}");
+        }
+        else
+        {
+            Console.WriteLine($"Published with timetoken {response.Result.Timetoken}");
+        }
+        // snippet.end
+
+        var call = await recorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assert.That(response.Status.Error, Is.True, "the publish without a token was not refused");
+        Assert.That(call.StatusCode, Is.EqualTo(403), "the publish without a token was not answered with 403");
+        Assert.That(response.Status.StatusCode, Is.EqualTo(403), "the status of the publish without a token was not 403");
+        Assert.That(response.Status.Category, Is.EqualTo(PNStatusCategory.PNAccessDeniedCategory),
+            "the publish without a token has another category");
+    }
+
+    [Test]
+    public async Task AccessDeniedTroubleshooting()
+    {
+        // The client has no secret key and no token, so the secured keyset denies its publish.
+        pubnub = DocsClients.Recording(Role.Pam);
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.access_denied_troubleshooting
+        // Publish to a channel on a secured keyset without a token
+        PNResult<PNPublishResult> response = await pubnub.Publish()
+            .Channel("secure-channel")
+            .Message("Hello")
+            .ExecuteAsync();
+
+        if (response.Status.Error && response.Status.Category == PNStatusCategory.PNAccessDeniedCategory)
+        {
+            // The service message is the raw response body
+            Console.WriteLine($"Access denied ({response.Status.StatusCode}): {response.Status.ErrorData.Information}");
+        }
+        // snippet.end
+
+        var call = await recorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assert.That(response.Status.Error, Is.True, "the publish without a token was not refused");
+        Assert.That(response.Status.Category, Is.EqualTo(PNStatusCategory.PNAccessDeniedCategory),
+            "the publish without a token did not get the access denied category");
+        Assert.That(call.StatusCode, Is.EqualTo(403), "the publish without a token was not answered with 403");
+        var information = response.Status.ErrorData?.Information ?? string.Empty;
+        Assert.That(string.IsNullOrEmpty(information), Is.False,
+            "the access denied status carries no service text to show the reader");
+        Assert.That(information.Contains("Access Manager", StringComparison.Ordinal), Is.True,
+            "the access denied text does not name Access Manager");
+    }
+
+    [Test]
+    public async Task AccessDeniedOnSubscribe()
+    {
+        // The client has no secret key and no token. The test's own expectation is registered before the sample subscribes,
+        // because the sample's subscribe starts at once and events are not replayed.
+        pubnub = DocsClients.Recording(Role.Pam);
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+        using var capture = ConsoleCapture.Start();
+        var refused = Statuses.Expect(
+            pubnub,
+            seen => seen.StatusCode == 403,
+            RecordTimeout);
+
+        // snippet.access_denied_on_subscribe
+        // Secured keyset. This client never received a token.
+        pubnub.AddListener(new SubscribeCallbackExt((Pubnub pn, PNStatus status) =>
+        {
+            // A 403 on the subscribe loop arrives as a connection error with the HTTP code
+            if (status.Category == PNStatusCategory.PNConnectionErrorCategory && status.StatusCode == 403)
+            {
+                Console.WriteLine("Subscribe refused with 403. Check the token or the grant.");
+            }
+        }));
+
+        pubnub.Subscribe<string>().Channels(new string[] { "secure-channel" }).Execute();
+        // snippet.end
+
+        var refusal = await refused.ConfigureAwait(false);
+        var printed = await capture
+            .WaitForLine(line => line == "Subscribe refused with 403. Check the token or the grant.", RecordTimeout)
+            .ConfigureAwait(false);
+        var subscribes = await recorder
+            .WaitFor(PNOperationType.PNSubscribeOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assert.That(refusal.Category, Is.EqualTo(PNStatusCategory.PNConnectionErrorCategory),
+            "the 403 on the subscribe loop is not a connection error");
+        Assert.That(refusal.StatusCode, Is.EqualTo(403), "the subscribe refusal status was not 403");
+        Assert.That(printed, Is.Not.Empty, "the listener of the sample did not print its refusal line");
+        Assert.That(subscribes.StatusCode, Is.EqualTo(403), "the recorded subscribe was not answered with 403");
+    }
+
+    private static int GrantsSince(RecordingHttpClientService recorder, int mark)
+    {
+        return recorder.Calls.Count(call =>
+            call.Index >= mark && call.Operation == PNOperationType.PNAccessManagerGrantToken);
+    }
+
+    [Test]
     public async Task ParseTokenUsage()
     {
         // snippet.parse_token_usage

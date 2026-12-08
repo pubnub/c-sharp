@@ -13,7 +13,7 @@ public sealed record LintReport(IReadOnlyList<LintFinding> Errors, IReadOnlyList
 /// <summary>
 /// Static checks of the snippet markers under Live, and of the skip ban under DocsSnippets. Rules:
 /// M1 to M4 and M8 and H1 come from the scan. M5 empty region, M6 test-only code in the visible text,
-/// M7 catch needs a WaitFor after the end marker, H2 an assertion after the end marker, H3 no return at the
+/// M7 catch needs a WaitFor after the end marker unless a no-request comment says the region sends none, H2 an assertion after the end marker, H3 no return at the
 /// region depth, H4 no skips, H5 whole-file samples named by a test, H6 no region inside Retry or Wait calls,
 /// W1 the test method name matches its first region, ignoring case (warning), R1 a literal resource name in a region is listed in
 /// Support/Resources.cs.
@@ -108,6 +108,7 @@ public static class LintMarkers
         // An exception region of a whole-file sample is run by the test that names its class, which asserts its effects,
         // so the wait rule does not apply to it.
         if (region.Mode != "exception"
+            && region.NoRequestNote.Length == 0
             && visible.Any(line => CatchWord.IsMatch(file.Code[line]))
             && !assertions.Any(code => code.Contains(".WaitFor(", StringComparison.Ordinal)))
         {

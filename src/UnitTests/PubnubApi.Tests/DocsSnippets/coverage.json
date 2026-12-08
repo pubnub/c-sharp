@@ -119,6 +119,69 @@
     },
     {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "legacy_authorized_uuid_alias",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.LegacyAuthorizedUuidAlias",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "legacy_grant_mixing_scope_errors",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.LegacyGrantMixingScopeErrors",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "set_token_publish_scopes",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.SetTokenPublishScopes",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "grant_token_local_errors",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.GrantTokenLocalErrors",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "access_denied_without_token",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.AccessDeniedWithoutToken",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "access_denied_troubleshooting",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.AccessDeniedTroubleshooting",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "id": "access_denied_on_subscribe",
+      "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.AccessDeniedOnSubscribe",
+      "group": "access-manager",
+      "role": "pam",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
       "id": "parse_token_usage",
       "class": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.AccessManager.AccessManagerDocsTests.ParseTokenUsage",
@@ -1382,6 +1445,42 @@
       "id": "decrypt_file_bytes_basic_usage",
       "class": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests.DecryptFileBytesBasicUsage",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Misc/MiscDocsTests.cs",
+      "id": "decrypt_legacy_cipher_key",
+      "class": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests.DecryptLegacyCipherKey",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Misc/MiscDocsTests.cs",
+      "id": "encrypt_legacy_cipher_key_argument",
+      "class": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests.EncryptLegacyCipherKeyArgument",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Misc/MiscDocsTests.cs",
+      "id": "encrypt_file_legacy_cipher_key",
+      "class": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests.EncryptFileLegacyCipherKey",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Misc/MiscDocsTests.cs",
+      "id": "encrypt_file_errors",
+      "class": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Misc.MiscDocsTests.EncryptFileErrors",
       "group": "getting-started",
       "role": "open",
       "mode": "live"

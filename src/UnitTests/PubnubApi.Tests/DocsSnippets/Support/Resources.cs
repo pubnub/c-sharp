@@ -221,6 +221,16 @@ public static class Resources
     /// <summary>A channel the manage memberships sample removes from the user's memberships.</summary>
     public const string SampleCh4 = "ch4";
 
+    // AccessManager
+    /// <summary>The channel of the new Access Manager samples. Without a token the service refuses publishes to it.</summary>
+    public const string SecureChannel = "secure-channel";
+
+    /// <summary>Alice's room in the set token sample. The janitor removes its history.</summary>
+    public const string RoomAlice = "room-alice";
+
+    /// <summary>Bob's room in the set token sample. The janitor removes its history.</summary>
+    public const string RoomBob = "room-bob";
+
     /// <summary>Channels with history, presence occupants or metadata. A name with a star is a wildcard and is never cleaned.</summary>
     public static readonly IReadOnlyList<string> Channels = new[]
     {
@@ -264,6 +274,10 @@ public static class Resources
         SampleMyChannelNoDash,
         SampleYourChannel,
         SampleTeamChannel,
+        // AccessManager
+        SecureChannel,
+        RoomAlice,
+        RoomBob,
     };
 
     /// <summary>Channels that hold files. The janitor lists the files of these channels only.</summary>

@@ -1,5 +1,7 @@
 // snippet.using
 using PubnubApi;
+using PubnubApi.Security.Crypto;
+using PubnubApi.Security.Crypto.Cryptors;
 
 // snippet.end
 using System.Text.RegularExpressions;
@@ -165,67 +167,207 @@ public class MiscDocsTests : DocsSnippetTest
     [Test]
     public void DecryptFileBasicUsage()
     {
-        // The sample reads encrypted_cat_pic.jpg, which encrypt_file_basic_usage never writes (docs finding 12). The test
-        // pins the missing file the reader gets after the encrypt sample ran. The cryptor checks that the source exists and
-        // throws ArgumentException with the message below, so the pin fails if the SDK wording changes.
-        DeleteFile(EncryptedCatPicture);
+        // The encrypt sample writes destination_cat_pic.jpg. The test writes that file the same way, with the same key, so
+        // the decrypt sample reads the file the encrypt sample leaves behind. The sample restores the picture into
+        // cat_pic_original.jpg.
+        var picture = CatPictureBytes();
+        WriteFile(CatPicture, picture);
+        DeleteFile(DestinationCatPicture);
         DeleteFile(CatPicOriginal);
-        Cleanup.AfterTest("decrypt_file_basic_usage files", () => DeleteFiles(EncryptedCatPicture, CatPicOriginal, CatPicture, "live_cat_pic_original.jpg"));
+        Cleanup.AfterTest("decrypt_file_basic_usage files", () => DeleteFiles(CatPicture, DestinationCatPicture, CatPicOriginal));
+        PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test").EncryptFile(CatPicture, DestinationCatPicture);
 
-        var thrown = Assert.Throws<ArgumentException>(() =>
-        {
-            // snippet.decrypt_file_basic_usage
-        string source_file = "encrypted_cat_pic.jpg"; // checks bin folder if no path is provided
+        // snippet.decrypt_file_basic_usage
+        string source_file = "destination_cat_pic.jpg"; // checks bin folder if no path is provided
         string destination_file = "cat_pic_original.jpg"; // checks bin folder if no path is provided
         var crypto = PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test");
         crypto.DecryptFile(source_file, destination_file);
-            // snippet.end
-        });
-        Assert.That(thrown!.Message, Is.EqualTo("sourceFile is not valid"),
-            "decrypt_file_basic_usage did not fail with the cryptor's missing source file error");
+        // snippet.end
 
-        // A working copy: the encrypted file exists under the name the sample reads, and the same decrypt call restores the
-        // picture.
-        var source = CatPictureBytes();
-        WriteFile(CatPicture, source);
-        var liveCrypto = PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test");
-        liveCrypto.EncryptFile(CatPicture, EncryptedCatPicture);
-        liveCrypto.DecryptFile(EncryptedCatPicture, "live_cat_pic_original.jpg");
-        Assert.That(File.ReadAllBytes("live_cat_pic_original.jpg").SequenceEqual(source), Is.True,
-            "the working copy of decrypt_file_basic_usage did not restore the picture");
+        Assert.That(File.ReadAllBytes(DestinationCatPicture).SequenceEqual(picture), Is.False,
+            "the file the decrypt sample reads holds the picture unencrypted");
+        Assert.That(File.ReadAllBytes(CatPicOriginal).SequenceEqual(picture), Is.True,
+            "decrypt_file_basic_usage did not restore the picture from destination_cat_pic.jpg");
     }
 
     [Test]
     public void DecryptFileBytesBasicUsage()
     {
-        // The sample reads encrypted_cat_pic.jpg, which encrypt_file_bytes_basic_usage never writes either: that sample
-        // writes destination_cat_pic.jpg. The test pins the missing file the reader gets (docs finding 12).
-        DeleteFile(EncryptedCatPicture);
+        // The encrypt sample writes destination_cat_pic.jpg. The test writes that file the same way, with the same key, so
+        // the decrypt sample reads the file the encrypt sample leaves behind. The sample restores the picture into
+        // cat_pic_original.jpg.
+        var picture = CatPictureBytes();
+        WriteFile(CatPicture, picture);
+        DeleteFile(DestinationCatPicture);
         DeleteFile(CatPicOriginal);
-        Cleanup.AfterTest("decrypt_file_bytes_basic_usage files", () => DeleteFiles(EncryptedCatPicture, CatPicOriginal, CatPicture, "live_cat_pic_bytes.jpg"));
+        Cleanup.AfterTest("decrypt_file_bytes_basic_usage files", () => DeleteFiles(CatPicture, DestinationCatPicture, CatPicOriginal));
+        PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test").EncryptFile(CatPicture, DestinationCatPicture);
 
-        var thrown = Assert.Throws<FileNotFoundException>(() =>
-        {
-            // snippet.decrypt_file_bytes_basic_usage
-        byte[] sourceBytes = System.IO.File.ReadAllBytes("encrypted_cat_pic.jpg"); // checks bin folder if no path is provided
+        // snippet.decrypt_file_bytes_basic_usage
+        byte[] sourceBytes = System.IO.File.ReadAllBytes("destination_cat_pic.jpg"); // checks bin folder if no path is provided
         var crypto = PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test");
         byte[] outputBytes = crypto.Decrypt(sourceBytes);
         System.IO.File.WriteAllBytes("cat_pic_original.jpg", outputBytes); // checks bin folder if no path is provided
-            // snippet.end
-        });
-        // The runtime reports the full path of the missing file, so the test compares its file name.
-        Assert.That(Path.GetFileName(thrown!.FileName), Is.EqualTo(EncryptedCatPicture),
-            "decrypt_file_bytes_basic_usage did not fail on the encrypted file it reads");
+        // snippet.end
 
-        // A working copy: the encrypted bytes under the name the sample reads, then the same read, decrypt and write.
-        var source = CatPictureBytes();
-        WriteFile(CatPicture, source);
-        var liveCrypto = PubnubApi.Security.Crypto.CryptoModule.CreateAesCbcCryptor("test");
-        File.WriteAllBytes(EncryptedCatPicture, liveCrypto.Encrypt(source));
-        byte[] liveBytes = File.ReadAllBytes(EncryptedCatPicture);
-        File.WriteAllBytes("live_cat_pic_bytes.jpg", liveCrypto.Decrypt(liveBytes));
-        Assert.That(File.ReadAllBytes("live_cat_pic_bytes.jpg").SequenceEqual(source), Is.True,
-            "the working copy of decrypt_file_bytes_basic_usage did not restore the picture");
+        Assert.That(sourceBytes.SequenceEqual(picture), Is.False,
+            "the file the decrypt sample reads holds the picture unencrypted");
+        Assert.That(File.ReadAllBytes(CatPicOriginal).SequenceEqual(picture), Is.True,
+            "decrypt_file_bytes_basic_usage did not restore the picture from destination_cat_pic.jpg");
+    }
+
+    [Test]
+    public void DecryptLegacyCipherKey()
+    {
+        pubnub = DocsClients.Recording(Role.Open);
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.decrypt_legacy_cipher_key
+        // Encrypt with a legacy cipher key, then decrypt with the same key
+        string encrypted = pubnub.Encrypt("hello world", "enigma");
+        string decrypted = pubnub.Decrypt(encrypted, "enigma");
+        Console.WriteLine(decrypted); // hello world
+        // snippet.end
+
+        // Offline: no request is sent. The test checks the round trip and the line the sample prints.
+        Assert.That(encrypted == "hello world", Is.False, "decrypt_legacy_cipher_key returned the input unencrypted");
+        Assert.That(decrypted, Is.EqualTo("hello world"), "decrypt_legacy_cipher_key did not decrypt to the input");
+        Assert.That(capture.Lines.Contains("hello world"), Is.True,
+            "decrypt_legacy_cipher_key did not print the decrypted text");
+    }
+
+    [Test]
+    public void EncryptLegacyCipherKeyArgument()
+    {
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.encrypt_legacy_cipher_key_argument
+        PNConfiguration pnConfiguration = new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey",
+            CryptoModule = new CryptoModule(new AesCbcCryptor("enigma"),
+                new List<ICryptor> { new LegacyCryptor("enigma") })
+        };
+        Pubnub pubnub = new Pubnub(pnConfiguration);
+
+        // Without a key, the configured module encrypts with AES-CBC
+        string viaModule = pubnub.Encrypt("hello world");
+
+        // With a key, this call uses the legacy cryptor and ignores the module
+        string viaKey = pubnub.Encrypt("hello world", "enigma");
+
+        bool moduleOk = pubnub.Decrypt(viaModule) == "hello world";
+        bool keyOk = pubnub.Decrypt(viaKey, "enigma") == "hello world";
+        Console.WriteLine($"Module output decrypts: {moduleOk}");
+        Console.WriteLine($"Key output decrypts: {keyOk}");
+        // snippet.end
+        DocsClients.Track(pubnub);
+
+        // Offline: the client only encrypts and decrypts, so no request is sent. Both outputs must decrypt, and the two
+        // printed lines must be the ones the sample writes.
+        Assert.That(moduleOk, Is.True, "the output of the configured module did not decrypt to the input");
+        Assert.That(keyOk, Is.True, "the output of the cipher key argument did not decrypt to the input");
+        Assert.That(capture.Lines.Contains("Module output decrypts: True"), Is.True,
+            "encrypt_legacy_cipher_key_argument did not print the module line");
+        Assert.That(capture.Lines.Contains("Key output decrypts: True"), Is.True,
+            "encrypt_legacy_cipher_key_argument did not print the key line");
+    }
+
+    [Test]
+    public void EncryptFileLegacyCipherKey()
+    {
+        pubnub = DocsClients.Recording(Role.Open);
+        var picture = CatPictureBytes();
+        WriteFile(CatPicture, picture);
+        DeleteFile("cat_picture.enc");
+        DeleteFile("cat_picture_restored.jpg");
+        DeleteFile("cat_picture_no_key.jpg");
+        Cleanup.AfterTest("encrypt_file_legacy_cipher_key files",
+            () => DeleteFiles(CatPicture, "cat_picture.enc", "cat_picture_restored.jpg", "cat_picture_no_key.jpg"));
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.encrypt_file_legacy_cipher_key
+        // Encrypt a file with a legacy cipher key passed on the call
+        pubnub.EncryptFile("cat_picture.jpg", "cat_picture.enc", "enigma");
+
+        // Decrypt it with the same key passed on the call
+        pubnub.DecryptFile("cat_picture.enc", "cat_picture_restored.jpg", "enigma");
+
+        // Without a key, and with no configured module, decryption is refused
+        try
+        {
+            pubnub.DecryptFile("cat_picture.enc", "cat_picture_no_key.jpg");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine(ex.Message); // CryptoModule missing
+        }
+        // snippet.end
+        // lint: no-request the file calls run on local files, and the refused decrypt throws before it writes anything
+
+        // Offline: the restored file must be the picture, and the call without a key must have written nothing.
+        Assert.That(File.ReadAllBytes("cat_picture_restored.jpg").SequenceEqual(picture), Is.True,
+            "the file restored with the cipher key is not the picture");
+        Assert.That(File.Exists("cat_picture_no_key.jpg"), Is.False,
+            "the decrypt without a key or module wrote a file");
+        Assert.That(capture.Lines.Contains("CryptoModule missing"), Is.True,
+            "encrypt_file_legacy_cipher_key did not print the refusal of the decrypt without a key");
+    }
+
+    [Test]
+    public void EncryptFileErrors()
+    {
+        pubnub = DocsClients.Recording(Role.Open);
+        WriteFile(CatPicture, CatPictureBytes());
+        DeleteFile("missing.jpg");
+        DeleteFile("out.enc");
+        Cleanup.AfterTest("encrypt_file_errors files", () => DeleteFiles(CatPicture, "out.enc"));
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.encrypt_file_errors
+        // Source file missing (the cipher key overload does not check the configuration first)
+        try
+        {
+            pubnub.EncryptFile("missing.jpg", "out.enc", "enigma");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Source: {ex.Message}");
+        }
+
+        // Destination folder missing
+        try
+        {
+            pubnub.EncryptFile("cat_picture.jpg", "missing-folder/out.enc", "enigma");
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Destination: {ex.Message}");
+        }
+
+        // No cipher key and no configured module
+        Pubnub bare = new Pubnub(new PNConfiguration(new UserId("alice")) { SubscribeKey = "my_subkey" });
+        try
+        {
+            bare.EncryptFile("cat_picture.jpg", "out.enc");
+        }
+        catch (MissingMemberException ex)
+        {
+            Console.WriteLine($"Module: {ex.Message}");
+        }
+        // snippet.end
+        // lint: no-request each refused call throws before it reads a key or sends a request
+        DocsClients.Track(bare);
+
+        // Offline: each of the three refusals prints its line, and none of them wrote the output file.
+        Assert.That(capture.Lines.Any(line => line.StartsWith("Source: ", StringComparison.Ordinal)), Is.True,
+            "encrypt_file_errors did not print the missing source refusal");
+        Assert.That(capture.Lines.Any(line => line.StartsWith("Destination: ", StringComparison.Ordinal)), Is.True,
+            "encrypt_file_errors did not print the missing destination refusal");
+        Assert.That(capture.Lines.Contains("Module: CryptoModule missing"), Is.True,
+            "encrypt_file_errors did not print the missing module refusal");
+        Assert.That(File.Exists("out.enc"), Is.False, "a refused encrypt wrote the output file");
     }
 
     [Test]

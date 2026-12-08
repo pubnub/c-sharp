@@ -630,6 +630,23 @@ public class LintTests
                 var call = await recorder.WaitFor(PNOperationType.PNPublishOperation, TimeSpan.FromSeconds(10), mark);
             }
 
+            [Test]
+            public void NoRequestExample()
+            {
+                // snippet.no_request_example
+                try
+                {
+                    throw new ArgumentException("local check");
+                }
+                catch (ArgumentException ex)
+                {
+                    Console.WriteLine(ex.Message);
+                }
+                // snippet.end
+                // lint: no-request the check is local, so no request is sent
+                Assert.That(true, Is.True, "after");
+            }
+
             // snippet.member_example
             private static readonly int Limit = 3;
             // snippet.end
