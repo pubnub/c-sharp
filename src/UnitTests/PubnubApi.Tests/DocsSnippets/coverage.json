@@ -506,6 +506,69 @@
     },
     {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "filter_expression_drops_message",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.FilterExpressionDropsMessage",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "proxy_configuration",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.ProxyConfiguration",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "retry_policies_outage",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.RetryPoliciesOutage",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "constructor_errors",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.ConstructorErrors",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "constructor_errors_troubleshooting",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.ConstructorErrorsTroubleshooting",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "maintain_presence_state",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.MaintainPresenceState",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
+      "id": "change_user_id_live_client",
+      "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.ChangeUserIdLiveClient",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Configuration/ConfigurationDocsTests.cs",
       "id": "init_with_uuid",
       "class": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.Configuration.ConfigurationDocsTests.InitWithUuid",
@@ -1337,6 +1400,24 @@
       "id": "enable_logging",
       "class": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests.EnableLogging",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Logging/LoggingDocsTests.cs",
+      "id": "logging_multiple_loggers",
+      "class": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests.LoggingMultipleLoggers",
+      "group": "getting-started",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Logging/LoggingDocsTests.cs",
+      "id": "logging_levels",
+      "class": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Logging.LoggingDocsTests.LoggingLevels",
       "group": "getting-started",
       "role": "open",
       "mode": "live"
