@@ -1792,12 +1792,13 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
         Assert.That(status.Error, Is.False, "the product subscription reported an error status");
 
         await SetSneakerPrice(999).ConfigureAwait(false);
+        // The baseline update of the setup (price 100) can arrive late, so the test waits for the update it made.
         var priceLine = await Wait.Eventually(
-            () => Task.FromResult(FirstLine(capture, "New price: ")),
-            line => line != null,
+            () => Task.FromResult(capture.Lines.Contains("New price: 999")),
+            found => found,
             "handle_datasync_event price line",
             timeout: ReceiveTimeout).ConfigureAwait(false);
-        Assert.That(priceLine, Is.EqualTo("New price: 999"), "the update did not print the new price");
+        Assert.That(priceLine, Is.True, "the update did not print the new price");
 
         var deleteStatus = await DeleteSneakerAsync(server).ConfigureAwait(false);
         Assertions.NoError(deleteStatus, "delete the sneaker product");
@@ -1885,8 +1886,10 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
         Assert.That(initial?.Payload?["price"]?.ToString(), Is.EqualTo("100"), "the local copy has another price");
 
         await SetSneakerPrice(555).ConfigureAwait(false);
+        // The baseline update of the setup (price 100) can arrive late, so the test waits for the update it made.
         var change = await watch.NextDataSyncEvent(
-            evt => evt.Type == "entity" && evt.Event == "update" && evt.EntityData?.Id == Resources.SneakerProduct)
+            evt => evt.Type == "entity" && evt.Event == "update" && evt.EntityData?.Id == Resources.SneakerProduct
+                && evt.EntityData?.Payload?["price"]?.ToString() == "555")
             .ConfigureAwait(false);
         ApplyEvent(change);
         Assert.That(localCopy?.Payload?["price"]?.ToString(), Is.EqualTo("555"),
