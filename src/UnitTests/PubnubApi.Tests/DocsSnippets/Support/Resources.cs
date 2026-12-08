@@ -230,6 +230,18 @@ public static class Resources
 
     /// <summary>Bob's room in the set token sample. The janitor removes its history.</summary>
     public const string RoomBob = "room-bob";
+    // Messaging
+    /// <summary>The second channel of the here now channel group sample. The janitor cleans its presence.</summary>
+    public const string HereNowChannel2 = "my_channel_2";
+
+    /// <summary>The channel group of the here now channel group sample. The janitor deletes it.</summary>
+    public const string HereNowGroup = "my_group";
+
+    /// <summary>The channel name of the publish error sample that is empty, so the SDK refuses it before any request.</summary>
+    public const string EmptyChannel = "";
+
+    /// <summary>The APNs device token of the push samples. It is made up and has the shape of a real token, 64 hex characters.</summary>
+    public const string AppleDeviceToken = "22715d97d7e63e44253a85ae35f3c102ad78f37732e782a59e4b18ef3232ce2a";
 
     /// <summary>Channels with history, presence occupants or metadata. A name with a star is a wildcard and is never cleaned.</summary>
     public static readonly IReadOnlyList<string> Channels = new[]
@@ -278,6 +290,8 @@ public static class Resources
         SecureChannel,
         RoomAlice,
         RoomBob,
+        // Messaging
+        HereNowChannel2,
     };
 
     /// <summary>Channels that hold files. The janitor lists the files of these channels only.</summary>
@@ -301,6 +315,8 @@ public static class Resources
         // ChannelGroup
         MyChannelGroup,
         Family,
+        // Messaging
+        HereNowGroup,
     };
 
     /// <summary>App Context user ids and presence user ids. The default user ids of the support clients are listed here.</summary>
@@ -332,6 +348,8 @@ public static class Resources
         // Push
         GoogleDevice,
         AppleDevice,
+        // Messaging
+        AppleDeviceToken,
     };
 
     /// <summary>DataSync object ids the tests create. The janitor removes them by id, never the classes.</summary>

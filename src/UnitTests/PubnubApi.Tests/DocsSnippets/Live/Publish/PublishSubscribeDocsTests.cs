@@ -1366,9 +1366,11 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
     [Test]
     public async Task RemoveListener()
     {
+        using var capture = ConsoleCapture.Start();
+
         // snippet.remove_listener
         SubscribeCallbackExt listenerSubscribeCallback = new SubscribeCallbackExt(
-            (pubnubObj, message) => { },
+            (pubnubObj, message) => { Console.WriteLine("Message received: " + message.Message); },
             (pubnubObj, presence) => { },
             (pubnubObj, status) => { });
 
@@ -1378,11 +1380,21 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
         pubnub.RemoveListener(listenerSubscribeCallback);
         // snippet.end
 
-        // The sample's handlers are empty, so removal cannot be observed. This test only proves the client keeps working after the removal.
-        var connected = Statuses.Connected(pubnub, new[] { Resources.MyChannel });
-        pubnub.Subscribe<string>().Channels(new[] { Resources.MyChannel }).Execute();
-        var status = await connected.ConfigureAwait(false);
-        Assert.That(status.Error, Is.False, "the subscription after the listener was removed reported an error status");
+        // The removed handler prints a line for every message it gets, so a message that arrives after the removal
+        // must print nothing. The watch is the subscription that receives the message, and it has its own listener.
+        var watch = await Watch.Start(pubnub, new[] { Resources.MyChannel }).ConfigureAwait(false);
+        var marker = Unique.Name("after-removal");
+        var published = await DocsClients.Observer(Role.Open).Publish()
+            .Channel(Resources.MyChannel)
+            .Message(marker)
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(published.Status, "publish after the listener was removed");
+        var received = await watch.NextMessage(message => message.Message?.ToString() == marker).ConfigureAwait(false);
+        watch.Stop();
+        Assert.That(received.Message?.ToString(), Is.EqualTo(marker), "the watch did not receive the message");
+        Assert.That(capture.Lines.Any(line => line.Contains(marker, StringComparison.Ordinal)), Is.False,
+            "the removed listener printed the message after the removal");
     }
 
     [Test]
@@ -1661,6 +1673,154 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
         return removed.Status;
     }
 
+    [Test]
+    public async Task MobilePushApns2CollapseExpiration()
+    {
+        var observer = DocsClients.Observer(Role.Open);
+        var watch = await Watch.Start(observer, new[] { Resources.MyChannel }).ConfigureAwait(false);
+
+        // snippet.mobile_push_apns2_collapse_expiration
+        MobilePushHelper pushHelper = new MobilePushHelper()
+            .PushTypeSupport(new PNPushType[] { PNPushType.APNS2, PNPushType.FCM })
+            .Title("Game update")
+            .Body("49ers touchdown")
+            .Apns2Data(new List<Apns2Data>
+            {
+                new Apns2Data
+                {
+                    collapseId = "game-49ers",
+                    expiration = "2026-12-31T23:59:59Z",
+                    authMethod = APNS2AuthMethod.TOKEN,
+                    targets = new List<PushTarget>
+                    {
+                        new PushTarget { topic = "com.example.app", environment = PubnubApi.Environment.Production }
+                    }
+                }
+            });
+
+        PNResult<PNPublishResult> response = await pubnub.Publish()
+            .Channel("my_channel")
+            .Message(pushHelper.GetPayload())
+            .ExecuteAsync();
+
+        if (response.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(response.Status));
+        }
+        else
+        {
+            Console.WriteLine($"Published with timetoken {response.Result.Timetoken}");
+        }
+        // snippet.end
+
+        Assertions.NoError(response.Status, "mobile_push_apns2_collapse_expiration publish");
+        Assertions.Timetoken(response.Result.Timetoken, "mobile_push_apns2_collapse_expiration publish");
+        var received = await watch.NextMessage(
+                message => observer.JsonPluggableLibrary.SerializeToJsonString(message.Message)
+                    .Contains("game-49ers", StringComparison.Ordinal))
+            .ConfigureAwait(false);
+        watch.Stop();
+        var json = observer.JsonPluggableLibrary.SerializeToJsonString(received.Message);
+        Assert.That(json.Contains("\"pn_push\"", StringComparison.Ordinal), Is.True,
+            "the subscriber received no pn_push list in the APNs payload");
+        Assert.That(json.Contains("\"collapseId\":\"game-49ers\"", StringComparison.Ordinal), Is.True,
+            "the subscriber received another collapse id");
+        Assert.That(json.Contains("\"expiration\":\"2026-12-31T23:59:59Z\"", StringComparison.Ordinal), Is.True,
+            "the subscriber received another expiration");
+    }
+
+    [Test]
+    public async Task MessageTooLargeStatus()
+    {
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.message_too_large_status
+        // About 40 KB of text: above the publish limit, below the SDK's 2 MiB local check
+        string largeMessage = new string('x', 40 * 1024);
+
+        PNResult<PNPublishResult> post = await pubnub.Publish()
+            .Channel("my_channel")
+            .Message(largeMessage)
+            .UsePOST(true)
+            .ExecuteAsync();
+
+        PNResult<PNPublishResult> get = await pubnub.Publish()
+            .Channel("my_channel")
+            .Message(largeMessage)
+            .UsePOST(false)
+            .ExecuteAsync();
+
+        Console.WriteLine($"POST: status {post.Status.StatusCode}, category {post.Status.Category}");
+        Console.WriteLine($"GET: status {get.Status.StatusCode}, category {get.Status.Category}");
+        // snippet.end
+
+        // Pinned behavior, observed live: the service answers both the 40 KiB POST and the 40 KiB GET with HTTP 400, not
+        // the 413 and 414 the draft expected. Both print the unknown category, which the SDK gives a 400 without a known
+        // category. The draft's status codes are wrong for this keyset (see the report).
+        Assert.That(post.Status.Error, Is.True, "the oversized POST publish was not refused");
+        Assert.That(post.Status.StatusCode, Is.EqualTo(400), "the oversized POST publish was not answered with 400");
+        Assert.That(get.Status.Error, Is.True, "the oversized GET publish was not refused");
+        Assert.That(get.Status.StatusCode, Is.EqualTo(400), "the oversized GET publish was not answered with 400");
+        Assert.That(capture.Lines, Does.Contain("POST: status 400, category PNUnknownCategory"),
+            "the sample printed no POST line for the 400");
+        Assert.That(capture.Lines, Does.Contain("GET: status 400, category PNUnknownCategory"),
+            "the sample printed no GET line for the 400");
+    }
+
+    [Test]
+    public async Task SubscriptionSetFromTwoSets()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // Pinned failure, observed live: on a client that has never subscribed, GetSubscribedChannels throws a
+        // NullReferenceException (src/Api/PubnubApi/Pubnub.cs:695, the event engine exists after the first subscribe). The
+        // sample's last line is that call, so the region throws after the two local lines print. The exception is recorded
+        // here and the live copy below shows the call after a subscription.
+        Exception? thrown = null;
+        try
+        {
+        // snippet.subscription_set_from_two_sets
+        SubscriptionSet first = pubnub.SubscriptionSet(new string[] { "channel-a" });
+        SubscriptionSet second = pubnub.SubscriptionSet(new string[] { "channel-b" });
+
+        // Adding and removing sets only changes the local channel lists
+        first.Add(second);
+        Console.WriteLine($"After add: {string.Join(", ", first.ChannelNames)}");
+
+        first.Remove(second);
+        Console.WriteLine($"After remove: {string.Join(", ", first.ChannelNames)}");
+
+        // Nothing is subscribed by these calls
+        Console.WriteLine($"Subscribed channels: {pubnub.GetSubscribedChannels().Count}");
+        // snippet.end
+        }
+        catch (Exception ex)
+        {
+            thrown = ex;
+        }
+
+        Assert.That(thrown, Is.InstanceOf<NullReferenceException>(),
+            "subscription_set_from_two_sets did not throw the NullReferenceException of GetSubscribedChannels");
+        Assert.That(capture.Lines, Does.Contain("After add: channel-a, channel-b"),
+            "the add did not merge the channel of the second set");
+        Assert.That(capture.Lines, Does.Contain("After remove: channel-a"),
+            "the remove did not take the channel of the second set away");
+        Assert.That(capture.Lines.Any(line => line.StartsWith("Subscribed channels: ", StringComparison.Ordinal)), Is.False,
+            "the count line printed although GetSubscribedChannels should throw on a fresh client");
+        Assert.That(recorder.Calls.Skip(mark).Any(), Is.False, "the local calls sent a request");
+
+        // The live copy: after a subscription the call no longer throws. Observed live: it returns an empty list although
+        // the client is subscribed to channel1 (the Watch reaches connected), so the list is pinned as observed and flagged
+        // as an SDK finding in the report rather than asserted as the channel list.
+        var watch = await Watch.Start(pubnub, new[] { Resources.Channel1 }).ConfigureAwait(false);
+        var subscribed = pubnub.GetSubscribedChannels();
+        watch.Stop();
+        Assert.That(subscribed, Is.Empty,
+            "GetSubscribedChannels returned channels after a subscription; the pinned empty list needs review");
+    }
+
     /// <summary>The messages of the sample channel with a timetoken after the given one. The channel is cleaned before each run.</summary>
     private static async Task<List<PNHistoryItemResult>> HistorySince(Pubnub client, long since)
     {
@@ -1814,6 +1974,7 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
     [Test]
     public async Task DataSyncLocalCopySync()
     {
+        using var capture = ConsoleCapture.Start();
         var observer = DocsClients.Observer(Role.DataSync, Resources.DefaultUser);
         observer.SetAuthToken(token);
         var watch = await Watch.Start(observer, new[] { Resources.SneakerProduct }).ConfigureAwait(false);
@@ -1832,6 +1993,10 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
             if (!response.Status.Error)
             {
                 localCopy = response.Result;
+            }
+            else
+            {
+                Console.WriteLine("refresh failed: " + response.Status.ErrorData?.Information);
             }
         }
 
@@ -1875,6 +2040,19 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
         }
         // snippet.end
 #nullable restore
+
+        // A refresh the service refuses prints the failure line and leaves the local copy empty. The token is replaced
+        // for this refresh only, and the granted token is set again before the refresh that succeeds.
+        pubnub.SetAuthToken("not-a-granted-token");
+        RefreshLocalCopy();
+        var failure = await Wait.Eventually(
+            () => Task.FromResult(FirstLine(capture, "refresh failed: ")),
+            line => line != null,
+            "datasync_local_copy_sync refresh failure line",
+            timeout: ReceiveTimeout).ConfigureAwait(false);
+        Assert.That(failure, Does.StartWith("refresh failed: "), "the refused refresh printed no failure line");
+        Assert.That(localCopy, Is.Null, "the refused refresh changed the local copy");
+        pubnub.SetAuthToken(token);
 
         RefreshLocalCopy();
         var initial = await Wait.Eventually(
@@ -1974,5 +2152,111 @@ public class PublishSubscribeDataSyncDocsTests : DocsSnippetTest
     private static string? FirstLine(ConsoleCapture capture, string prefix)
     {
         return capture.Lines.FirstOrDefault(line => line.StartsWith(prefix, StringComparison.Ordinal));
+    }
+}
+
+/// <summary>
+/// Live tests of the publish error sample. The Pam keyset has Access Manager on, so the access denied step needs a token
+/// that grants the sample channel and not the secure channel. The server client grants that token. The sample's client
+/// has no secret key, the client a reader has, so the service's answer is the one a reader gets.
+/// </summary>
+public class PublishSubscribeAccessDocsTests : DocsSnippetTest
+{
+    private static readonly TimeSpan RecordTimeout = TimeSpan.FromSeconds(15);
+
+    private static Pubnub pubnub = null!;
+
+    [SetUp]
+    public async Task SetUp()
+    {
+        var server = DocsClients.Server(Role.Pam);
+        var resources = new PNTokenResources
+        {
+            Channels = new Dictionary<string, PNTokenAuthValues>
+            {
+                { Resources.MyChannel, new PNTokenAuthValues { Read = true, Write = true } },
+            },
+        };
+        var granted = await Retry.Transient(
+            () => server.GrantToken().TTL(15).AuthorizedUuid(Resources.DefaultUser).Resources(resources).ExecuteAsync(),
+            "grant the publish error token").ConfigureAwait(false);
+        Assertions.NoError(granted.Status, "grant the publish error token");
+        pubnub = DocsClients.Recording(Role.Pam);
+        pubnub.SetAuthToken(granted.Result.Token);
+    }
+
+    [Test]
+    public async Task PublishHandleErrors()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
+        // snippet.publish_handle_errors
+        static void LogPublishResult(PNResult<PNPublishResult> response)
+        {
+            PNStatus status = response.Status;
+            if (!status.Error)
+            {
+                Console.WriteLine($"Success: timetoken {response.Result.Timetoken}, status {status.StatusCode}");
+            }
+            else if (status.Category == PNStatusCategory.PNAccessDeniedCategory)
+            {
+                Console.WriteLine($"Access denied ({status.StatusCode}): {status.ErrorData.Information}");
+            }
+            else if (status.Category == PNStatusCategory.PNNetworkIssuesCategory)
+            {
+                Console.WriteLine($"Network failure: {status.ErrorData.Information}");
+            }
+            else
+            {
+                Console.WriteLine($"Error ({status.Category}): {status.ErrorData?.Information}");
+            }
+        }
+
+        // Success on an open channel
+        LogPublishResult(await pubnub.Publish().Channel("my_channel").Message("hello").ExecuteAsync());
+
+        // Access denied on a secured channel (Access Manager keyset only)
+        LogPublishResult(await pubnub.Publish().Channel("secure-channel").Message("hello").ExecuteAsync());
+
+        // Validation: an empty channel name returns an error status
+        LogPublishResult(await pubnub.Publish().Channel("").Message("hello").ExecuteAsync());
+        // snippet.end
+
+        // The network failure row. A listener that is stopped at once leaves a port that refuses connections, and a client
+        // with that origin gets the network failure. The sample's function prints the row, so the sample text is unchanged.
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        var refusedPort = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        var unreachable = DocsClients.Recording(Role.Pam, Resources.DefaultUser, config =>
+        {
+            config.Secure = false;
+            config.Origin = "127.0.0.1:" + refusedPort;
+        });
+        LogPublishResult(await unreachable.Publish().Channel(Resources.MyChannel).Message("hello")
+            .ExecuteAsync().ConfigureAwait(false));
+
+        var secureCall = await recorder
+            .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark,
+                call => call.Path.Contains("/secure-channel/", StringComparison.Ordinal))
+            .ConfigureAwait(false);
+        Assert.That(secureCall.StatusCode, Is.EqualTo(403),
+            "the publish to the secure channel with the sample token was not refused with 403");
+        Assert.That(capture.Lines, Has.Count.EqualTo(4), "publish_handle_errors did not print four lines");
+        Assert.That(Regex.IsMatch(capture.Lines[0], @"^Success: timetoken \d{17}, status 200$"), Is.True,
+            "publish_handle_errors printed no success line for the granted channel");
+        Assert.That(capture.Lines[1].StartsWith("Access denied (403): ", StringComparison.Ordinal), Is.True,
+            "publish_handle_errors printed no access denied line for the secure channel");
+        Assert.That(capture.Lines[2].StartsWith("Error (", StringComparison.Ordinal), Is.True,
+            "publish_handle_errors printed no error line for the empty channel");
+        // Pinned behavior, observed live: the refused connection is reported as PNUnknownCategory, not as the network
+        // issues category, so the sample's network branch does not run and the line takes the generic error form. The
+        // message names the refused connection (SDK finding in the report).
+        Assert.That(capture.Lines[3].StartsWith("Error (PNUnknownCategory): ", StringComparison.Ordinal), Is.True,
+            "publish_handle_errors printed no PNUnknownCategory line for the refused origin");
+        Assert.That(capture.Lines[3], Does.Contain("Connection refused"),
+            "the refused origin line does not name the refused connection");
     }
 }

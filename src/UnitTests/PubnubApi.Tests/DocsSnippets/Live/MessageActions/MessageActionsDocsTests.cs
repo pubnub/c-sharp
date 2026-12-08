@@ -2,6 +2,7 @@
 using PubnubApi;
 
 // snippet.end
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using PubnubApi.DocsSnippets.Support;
 
@@ -66,9 +67,15 @@ public class MessageActionsDocsTests : DocsSnippetTest
         // snippet.add_message_action_basic_usage
         try
         {
+            // Publish a message first, then add the action to the timetoken of the published message
+            PNResult<PNPublishResult> published = await pubnub.Publish()
+                .Channel("my_channel")
+                .Message("hello")
+                .ExecuteAsync();
+
             pubnub.AddMessageAction()
                 .Channel("my_channel")
-                .MessageTimetoken(5610547826969050) // Replace with actual message timetoken
+                .MessageTimetoken(published.Result.Timetoken)
                 .Action(new PNMessageAction { Type = "reaction", Value = "smiley_face" })
                 .Execute(new PNAddMessageActionResultExt((result, status) =>
                 {
@@ -88,73 +95,60 @@ public class MessageActionsDocsTests : DocsSnippetTest
         }
         // snippet.end
 
-        // Pinned success. The sample's message timetoken is a 16 digit value, not a 17 digit timetoken, and the service
-        // still answers 200 and the sample prints success. The action is attached to whatever the value names, so the
-        // reader is told it worked. This pins that answer. The published text should use a real timetoken.
+        // The add request names the message timetoken of the publish result of the sample. The reader's action is then
+        // attached to the message they published, and the channel lists it on that message.
         var addCall = await recorder
             .WaitFor(PNOperationType.PNPublishOperation, RecordTimeout, mark,
-                call => call.Path.Contains("/message/5610547826969050", StringComparison.Ordinal))
+                call => call.Path.Contains("/message/", StringComparison.Ordinal))
             .ConfigureAwait(false);
-        Assertions.RecordedOk(addCall, "add_message_action_basic_usage add with the fixed timetoken");
-        Assert.That(addCall.StatusCode, Is.EqualTo(200), "the fixed timetoken was not answered with 200");
+        Assertions.RecordedOk(addCall, "add_message_action_basic_usage add");
+        Assert.That(addCall.StatusCode, Is.EqualTo(200), "the add of the sample action was not answered with 200");
         await Wait.Eventually(
             () => Task.FromResult(capture.Lines.Contains("Message action added successfully.")),
             printed => printed,
             "add_message_action_basic_usage success line").ConfigureAwait(false);
         Assert.That(capture.Lines.Any(line => line.StartsWith("{", StringComparison.Ordinal)), Is.False,
-            "add_message_action_basic_usage printed an error status for the fixed timetoken");
-
-        // The live copy: a real message and its real timetoken.
-        var message = await pubnub.Publish().Channel(Resources.MyChannel).Message("hello")
-            .ExecuteAsync().ConfigureAwait(false);
-        Assertions.NoError(message.Status, "publish the message for the live copy");
-        var added = await pubnub.AddMessageAction()
-            .Channel(Resources.MyChannel)
-            .MessageTimetoken(message.Result.Timetoken)
-            .Action(new PNMessageAction { Type = "reaction", Value = "smiley_face" })
-            .ExecuteAsync()
-            .ConfigureAwait(false);
-        Assertions.NoError(added.Status, "add_message_action_basic_usage live copy");
-        Assert.That(added.Result.MessageTimetoken, Is.EqualTo(message.Result.Timetoken),
-            "the live copy attached the action to another message");
-        Assert.That(added.Result.Action.Value, Is.EqualTo("smiley_face"), "the live copy stored another reaction");
+            "add_message_action_basic_usage printed an error status");
+        var match = Regex.Match(addCall.Path, @"/message/(\d+)");
+        Assert.That(match.Success, Is.True, "add_message_action_basic_usage request names no message timetoken");
+        var messageTimetoken = long.Parse(match.Groups[1].Value);
+        Assertions.Timetoken(messageTimetoken, "add_message_action_basic_usage message timetoken");
+        var listed = await Wait.Eventually(
+            () => ListedActionsAsync(pubnub),
+            actions => actions.Any(item => item.MessageTimetoken == messageTimetoken
+                && item.Action?.Value == "smiley_face"),
+            "the action the sample added").ConfigureAwait(false);
+        Assert.That(listed.Any(item => item.MessageTimetoken == messageTimetoken && item.Action?.Value == "smiley_face"),
+            Is.True, "the channel does not list the sample action on the message it published");
     }
 
     [Test]
     public async Task RemoveMessageActionBasicUsage()
     {
-        // Pins SDK finding 6 (src/Api/PubnubApi/Transport/Middleware.cs:76). This test must flip when the SDK is fixed:
-        // then the sample runs without an exception and the assertions here change to the recorded success.
-        // Pinned failure. The sample sets Uuid on the operation, and the SDK adds the same "uuid" query key again in
-        // PreapareTransportRequest (src/Api/PubnubApi/Transport/Middleware.cs:76), so Execute throws an ArgumentException
-        // before any request is sent. Nothing in the sample catches it. The try block only records the exception; the
-        // markers and the sample text are unchanged.
-        Exception? thrown = null;
-        try
-        {
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var mark = recorder.Mark();
+
         // snippet.remove_message_action_basic_usage
         pubnub.RemoveMessageAction()
             .Channel("my_channel")
             .MessageTimetoken(15701761818730000)
             .ActionTimetoken(15701775691010000)
-            .Uuid("mytestuuid")
             .Execute(new PNRemoveMessageActionResultExt((result, status) =>
             {
                 //empty result of type PNRemoveMessageActionResult.
             }));
         // snippet.end
-        }
-        catch (Exception ex)
-        {
-            thrown = ex;
-        }
 
-        Assert.That(thrown, Is.InstanceOf<ArgumentException>(),
-            "remove_message_action_basic_usage did not throw the argument exception");
-        Assert.That(thrown!.Message, Does.Contain("Key: uuid"),
-            "remove_message_action_basic_usage threw for another reason than the duplicate uuid key");
+        // Pinned behavior, observed live: the sample's fixed timetokens name no action of the channel, and the service
+        // answers the removal with HTTP 400. The request is sent without the Uuid line, so the SDK no longer throws for it
+        // (SDK finding 6 is not reached). The sample's callback prints nothing, so the status is the only answer to pin.
+        var removeCall = await recorder
+            .WaitFor(PNOperationType.PNRemoveMessageActionOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assert.That(removeCall.StatusCode, Is.EqualTo(400),
+            "remove_message_action_basic_usage with the fixed timetokens was not answered with 400");
 
-        // The live copy without Uuid: the request uses the client's own user id, which is the author of the action.
+        // The live copy: a real message and its real timetoken.
         var message = await pubnub.Publish().Channel(Resources.MyChannel).Message("hello")
             .ExecuteAsync().ConfigureAwait(false);
         Assertions.NoError(message.Status, "publish the message for the live copy");
@@ -220,6 +214,22 @@ public class MessageActionsDocsTests : DocsSnippetTest
             "the action of the live copy in the message actions").ConfigureAwait(false);
         Assert.That(listed.Contains(added.Result.ActionTimetoken), Is.True,
             "the live copy of get message actions did not list the added action");
+    }
+
+    /// <summary>The message action items of the sample channel, from a get message actions of the client. Throws when the request fails.</summary>
+    private static async Task<PNMessageActionItem[]> ListedActionsAsync(Pubnub client)
+    {
+        var result = await client.GetMessageActions()
+            .Channel(Resources.MyChannel)
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        if (result.Status.Error)
+        {
+            throw new InvalidOperationException(
+                $"get message actions failed: category {result.Status.Category}, status {result.Status.StatusCode}");
+        }
+
+        return result.Result?.MessageActions.ToArray() ?? Array.Empty<PNMessageActionItem>();
     }
 
     /// <summary>The action timetokens on the sample channel, from a get message actions of the client.</summary>

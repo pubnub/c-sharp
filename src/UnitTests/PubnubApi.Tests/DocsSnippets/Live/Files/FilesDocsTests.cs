@@ -410,6 +410,127 @@ public class FilesDocsTests : DocsSnippetTest
         }
     }
 
+    [Test]
+    public async Task SendFileCustomCipherKey()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var observer = DocsClients.Observer(Role.Open);
+        PlaceSampleFile();
+        var mark = recorder.Mark();
+
+        // snippet.send_file_custom_cipher_key
+        PNResult<PNFileUploadResult> upload = await pubnub.SendFile()
+            .Channel("my_channel")
+            .File("path/to/your/file/cat_picture.jpg")
+            .CipherKey("my-file-cipher-key")
+            .Message("Look at this photo!")
+            .CustomMessageType("file-message")
+            .ExecuteAsync();
+
+        if (upload.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(upload.Status));
+        }
+        else
+        {
+            Console.WriteLine($"Uploaded at timetoken {upload.Result.Timetoken}");
+        }
+        // snippet.end
+
+        var publishCall = await recorder
+            .WaitFor(PNOperationType.PNPublishFileMessageOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assertions.RecordedOk(publishCall, "send_file_custom_cipher_key file message");
+        Assertions.NoError(upload.Status, "send_file_custom_cipher_key upload");
+        Assertions.Timetoken(upload.Result.Timetoken, "send_file_custom_cipher_key upload");
+        Assert.That(capture.Lines.Contains($"Uploaded at timetoken {upload.Result.Timetoken}"), Is.True,
+            "send_file_custom_cipher_key printed no upload line with the timetoken");
+        var uploadedId = upload.Result.FileId;
+        Cleanup.AfterTest("delete the file of the custom key send sample",
+            () => DeleteFileAsync(observer, uploadedId, SampleFileName));
+        await WaitListed(observer, uploadedId).ConfigureAwait(false);
+
+        // The stored file is encrypted with the custom key: the key restores the bytes, and no key does not.
+        var withKey = await observer.DownloadFile()
+            .Channel(Resources.MyChannel)
+            .FileId(uploadedId)
+            .FileName(SampleFileName)
+            .CipherKey("my-file-cipher-key")
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(withKey.Status, "download of the custom key file with the key");
+        Assert.That(withKey.Result.FileBytes?.SequenceEqual(FixtureBytes) == true, Is.True,
+            "the custom key does not restore the bytes the sample sent");
+        var withoutKey = await observer.DownloadFile()
+            .Channel(Resources.MyChannel)
+            .FileId(uploadedId)
+            .FileName(SampleFileName)
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assert.That(withoutKey.Result?.FileBytes?.SequenceEqual(FixtureBytes) == true, Is.False,
+            "the file sent with the custom key downloads without the key");
+    }
+
+    [Test]
+    public async Task DownloadFileCustomCipherKey()
+    {
+        using var capture = ConsoleCapture.Start();
+        var recorder = DocsClients.RecorderOf(pubnub);
+        var observer = DocsClients.Observer(Role.Open);
+        var sentFileId = await UploadEncryptedFixture(observer, SampleFileName, "my-file-cipher-key")
+            .ConfigureAwait(false);
+        await WaitListed(observer, sentFileId).ConfigureAwait(false);
+        var restoredPath = System.IO.Path.GetFullPath("cat_picture_restored.jpg");
+        Cleanup.AfterTest("remove the restored test file", () =>
+        {
+            if (System.IO.File.Exists(restoredPath))
+            {
+                System.IO.File.Delete(restoredPath);
+            }
+
+            return Task.CompletedTask;
+        });
+        var mark = recorder.Mark();
+
+        // snippet.download_file_custom_cipher_key
+        // Download with the key the file was sent with
+        PNResult<PNDownloadFileResult> withKey = await pubnub.DownloadFile()
+            .Channel("my_channel")
+            .FileId(sentFileId) // the FileId of the file the send sample uploaded
+            .FileName("cat_picture.jpg")
+            .CipherKey("my-file-cipher-key")
+            .ExecuteAsync();
+
+        if (!withKey.Status.Error)
+        {
+            withKey.Result.SaveFileToLocal("cat_picture_restored.jpg");
+        }
+
+        // Download without the key: the bytes stay encrypted, and no error is returned
+        PNResult<PNDownloadFileResult> withoutKey = await pubnub.DownloadFile()
+            .Channel("my_channel")
+            .FileId(sentFileId) // the FileId of the file the send sample uploaded
+            .FileName("cat_picture.jpg")
+            .ExecuteAsync();
+
+        Console.WriteLine($"Without key: error {withoutKey.Status.Error}, {withoutKey.Result?.FileBytes?.Length} bytes");
+        // snippet.end
+
+        var downloadCall = await recorder
+            .WaitFor(PNOperationType.PNDownloadFileOperation, RecordTimeout, mark)
+            .ConfigureAwait(false);
+        Assertions.RecordedOk(downloadCall, "download_file_custom_cipher_key download");
+        Assertions.NoError(withKey.Status, "download_file_custom_cipher_key with the key");
+        Assert.That(System.IO.File.ReadAllBytes(restoredPath).SequenceEqual(FixtureBytes), Is.True,
+            "the download with the key did not save the bytes the sample sent");
+        Assertions.NoError(withoutKey.Status, "download_file_custom_cipher_key without the key");
+        Assert.That(withoutKey.Result?.FileBytes?.SequenceEqual(FixtureBytes) == true, Is.False,
+            "the download without the key returned the plain bytes");
+        Assert.That(capture.Lines.Any(line => line.StartsWith("Without key: error False, ", StringComparison.Ordinal)),
+            Is.True, "download_file_custom_cipher_key printed no line for the download without the key");
+    }
+
     /// <summary>
     /// Writes the fixture at the relative path the SendFile sample reads, relative to the working directory. The
     /// directories the test creates are removed after it, deepest first, and only when they are empty.
@@ -439,6 +560,22 @@ public class FilesDocsTests : DocsSnippetTest
 
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>Uploads the fixture to the sample channel with a cipher key, registers the removal of the file, and returns its id.</summary>
+    private static async Task<string> UploadEncryptedFixture(Pubnub uploader, string fileName, string cipherKey)
+    {
+        var uploaded = await uploader.SendFile()
+            .Channel(Resources.MyChannel)
+            .File(FixtureBytes)
+            .FileName(fileName)
+            .CipherKey(cipherKey)
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(uploaded.Status, "upload of " + fileName + " with a cipher key");
+        var fileId = uploaded.Result.FileId;
+        Cleanup.AfterTest("delete an uploaded encrypted test file", () => DeleteFileAsync(uploader, fileId, fileName));
+        return fileId;
     }
 
     /// <summary>Uploads the fixture to the sample channel, registers the removal of the file, and returns its id.</summary>
