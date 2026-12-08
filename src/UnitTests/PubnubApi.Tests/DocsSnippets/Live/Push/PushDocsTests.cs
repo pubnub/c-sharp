@@ -12,8 +12,8 @@ namespace PubnubApi.DocsSnippets.Live.Push;
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys. Push is enabled on the open keyset only.
-/// The APNs device id of the samples is not a device token, so the janitor cleans only its FCM registrations; the tests
-/// remove its APNs registrations themselves.
+/// The APNs device token of the samples is made up and has the shape of a real token (64 hex characters). The tests
+/// remove its APNs registrations themselves, and the janitor cleans the token by its listed name.
 /// </summary>
 public class PushDocsTests : DocsSnippetTest
 {
@@ -107,7 +107,7 @@ public class PushDocsTests : DocsSnippetTest
             pubnub.AddPushNotificationsOnChannels()
                 .PushType(PNPushType.APNS2)
                 .Channels(new string[] { "ch1", "ch2", "ch3" })
-                .DeviceId("appleDevice")
+                .DeviceId("22715d97d7e63e44253a85ae35f3c102ad78f37732e782a59e4b18ef3232ce2a")
                 .Topic("myapptopic")
                 .Environment(PushEnvironment.Development)
                 .Execute(new PushNotificationCallback());
@@ -164,7 +164,7 @@ public class PushDocsTests : DocsSnippetTest
         var apnsAdded = await demo.AddPushNotificationsOnChannels()
             .PushType(PNPushType.APNS2)
             .Channels(new[] { Resources.Ch1, Resources.Ch2, Resources.Ch3 })
-            .DeviceId(Resources.AppleDevice)
+            .DeviceId(Resources.AppleDeviceToken)
             .Topic(Resources.PushTopic)
             .Environment(PushEnvironment.Development)
             .ExecuteAsync()
@@ -203,7 +203,7 @@ public class PushDocsTests : DocsSnippetTest
         using var capture = ConsoleCapture.Start();
         await AddLiveAsync(PNPushType.FCM, Resources.GoogleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
-        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
+        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDeviceToken, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
 
         // snippet.list_channels_for_device_basic_usage
@@ -218,7 +218,7 @@ public class PushDocsTests : DocsSnippetTest
 
         // for APNS2
         pubnub.AuditPushChannelProvisions()
-            .DeviceId("appleDevice")
+            .DeviceId("22715d97d7e63e44253a85ae35f3c102ad78f37732e782a59e4b18ef3232ce2a")
             .PushType(PNPushType.APNS2)
             .Topic("myapptopic")
             .Environment(PushEnvironment.Development)
@@ -232,12 +232,11 @@ public class PushDocsTests : DocsSnippetTest
             () => Task.FromResult(capture.Lines.Count(line => line.StartsWith("{\"Channels\":", StringComparison.Ordinal))),
             count => count >= 2,
             "list_channels_for_device_basic_usage printed lines").ConfigureAwait(false);
-        // The FCM device lists the three channels. The APNs device id lists none: the service does not keep the
-        // registration of an id that is not a device token, so the APNs line is pinned as the empty listing.
-        Assert.That(capture.Lines.Count(line => line.Contains("\"ch1\"") && line.Contains("\"ch3\"")), Is.EqualTo(1),
-            "list_channels_for_device_basic_usage printed no listing of the FCM device with its channels");
-        Assert.That(capture.Lines.Count(line => line == "{\"Channels\":[]}"), Is.EqualTo(1),
-            "list_channels_for_device_basic_usage did not print the empty APNs listing");
+        // The FCM device and the APNs device, which has a token shape now, both list the three channels.
+        Assert.That(capture.Lines.Count(line => line.Contains("\"ch1\"") && line.Contains("\"ch3\"")), Is.EqualTo(2),
+            "list_channels_for_device_basic_usage printed no listing of the devices with their channels");
+        Assert.That(capture.Lines.Count(line => line == "{\"Channels\":[]}"), Is.EqualTo(0),
+            "list_channels_for_device_basic_usage printed an empty listing");
         Assertions.NoErrorPrinted(capture, "error");
     }
 
@@ -248,7 +247,7 @@ public class PushDocsTests : DocsSnippetTest
         var reader = DocsClients.Observer(Role.Open);
         await AddLiveAsync(PNPushType.FCM, Resources.GoogleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
-        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
+        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDeviceToken, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
 
         // snippet.remove_device_from_channel_basic_usage
@@ -268,7 +267,7 @@ public class PushDocsTests : DocsSnippetTest
 
         // for APNS2
         pubnub.RemovePushNotificationsFromChannels()
-            .DeviceId("appleDevice")
+            .DeviceId("22715d97d7e63e44253a85ae35f3c102ad78f37732e782a59e4b18ef3232ce2a")
             .Channels(new string[] {
                 "ch1",
                 "ch2",
@@ -290,7 +289,7 @@ public class PushDocsTests : DocsSnippetTest
             "remove_device_from_channel_basic_usage FCM device").ConfigureAwait(false);
         Assert.That(fcmChannels, Is.Empty, "the FCM device still lists channels after the remove");
         var apnsChannels = await Wait.Eventually(
-            () => ChannelsOfDeviceAsync(reader, PNPushType.APNS2, Resources.AppleDevice, apns: true),
+            () => ChannelsOfDeviceAsync(reader, PNPushType.APNS2, Resources.AppleDeviceToken, apns: true),
             channels => !channels.Contains(Resources.Ch1) && !channels.Contains(Resources.Ch2)
                 && !channels.Contains(Resources.Ch3),
             "remove_device_from_channel_basic_usage APNs device").ConfigureAwait(false);
@@ -309,7 +308,7 @@ public class PushDocsTests : DocsSnippetTest
         var reader = DocsClients.Observer(Role.Open);
         await AddLiveAsync(PNPushType.FCM, Resources.GoogleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
-        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDevice, Resources.Ch1, Resources.Ch2, Resources.Ch3)
+        await AddLiveAsync(PNPushType.APNS2, Resources.AppleDeviceToken, Resources.Ch1, Resources.Ch2, Resources.Ch3)
             .ConfigureAwait(false);
 
         // snippet.remove_all_push_notifications_basic_usage
@@ -323,7 +322,7 @@ public class PushDocsTests : DocsSnippetTest
 
         // for APNS2
         pubnub.RemoveAllPushNotificationsFromDeviceWithPushToken()
-            .DeviceId("appleDevice")
+            .DeviceId("22715d97d7e63e44253a85ae35f3c102ad78f37732e782a59e4b18ef3232ce2a")
             .PushType(PNPushType.APNS2)
             .Topic("myapptopic")
             .Environment(PushEnvironment.Development)
@@ -338,7 +337,7 @@ public class PushDocsTests : DocsSnippetTest
             "remove_all_push_notifications_basic_usage FCM device").ConfigureAwait(false);
         Assert.That(fcmChannels, Is.Empty, "the FCM device still lists channels after remove all");
         var apnsChannels = await Wait.Eventually(
-            () => ChannelsOfDeviceAsync(reader, PNPushType.APNS2, Resources.AppleDevice, apns: true),
+            () => ChannelsOfDeviceAsync(reader, PNPushType.APNS2, Resources.AppleDeviceToken, apns: true),
             channels => channels.Length == 0,
             "remove_all_push_notifications_basic_usage APNs device").ConfigureAwait(false);
         Assert.That(apnsChannels, Is.Empty, "the APNs device still lists channels after remove all");

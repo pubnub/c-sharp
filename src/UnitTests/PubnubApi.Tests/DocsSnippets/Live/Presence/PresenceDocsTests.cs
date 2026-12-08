@@ -632,6 +632,80 @@ public class PresenceDocsTests : DocsSnippetTest
             timeout: Wait.PresenceTimeout).ConfigureAwait(false);
     }
 
+    [Test]
+    public async Task HereNowChannelGroup()
+    {
+        using var capture = ConsoleCapture.Start();
+
+        // Arrangement: the group holds the two channels, and one occupant is present on both. A group here now lists only
+        // channels with occupants (observed live: an empty group lists no channel), so the sample has something to report.
+        var reader = DocsClients.Observer(Role.Open);
+        var groupArranged = await reader.AddChannelsToChannelGroup()
+            .ChannelGroup(Resources.HereNowGroup)
+            .Channels(new[] { Resources.MyChannel, Resources.HereNowChannel2 })
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(groupArranged.Status, "arrange the channel group of the here now sample");
+        var occupantClient = DocsClients.Observer(Role.Open, Resources.PresenceOccupant);
+        var presence = await JoinAsync(occupantClient, Resources.PresenceOccupant,
+            Resources.MyChannel, Resources.HereNowChannel2).ConfigureAwait(false);
+        await Wait.Eventually(
+            async () =>
+            {
+                var listed = await reader.HereNow()
+                    .ChannelGroups(new[] { Resources.HereNowGroup })
+                    .ExecuteAsync()
+                    .ConfigureAwait(false);
+                return listed.Result?.Channels.Values.Count(channel => channel.Occupancy > 0) ?? 0;
+            },
+            occupied => occupied >= 2,
+            "the occupant on both channels of the group",
+            timeout: Wait.PresenceTimeout).ConfigureAwait(false);
+
+        // snippet.here_now_channel_group
+        // Put two channels in one channel group
+        PNResult<PNChannelGroupsAddChannelResult> added = await pubnub.AddChannelsToChannelGroup()
+            .ChannelGroup("my_group")
+            .Channels(new string[] { "my_channel", "my_channel_2" })
+            .ExecuteAsync();
+
+        if (added.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(added.Status));
+        }
+
+        // Presence for the group reports each member channel
+        PNResult<PNHereNowResult> response = await pubnub.HereNow()
+            .ChannelGroups(new string[] { "my_group" })
+            .ExecuteAsync();
+
+        if (!response.Status.Error)
+        {
+            foreach (KeyValuePair<string, PNHereNowChannelData> channel in response.Result.Channels)
+            {
+                Console.WriteLine($"{channel.Value.ChannelName}: occupancy {channel.Value.Occupancy}");
+            }
+        }
+        else
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(response.Status));
+        }
+        // snippet.end
+
+        // The sample has no return on a failed add, so the add is checked here, and the here now result is read after it.
+        Assertions.NoError(added.Status, "here_now_channel_group add to the channel group");
+        Assertions.NoError(response.Status, "here_now_channel_group here now");
+        Assert.That(response.Result.Channels.Keys, Does.Contain(Resources.MyChannel),
+            "the here now of the channel group does not report my_channel");
+        Assert.That(response.Result.Channels.Keys, Does.Contain(Resources.HereNowChannel2),
+            "the here now of the channel group does not report my_channel_2");
+        Assert.That(capture.Lines, Does.Contain($"{Resources.MyChannel}: occupancy 1"),
+            "here_now_channel_group printed no occupancy line for my_channel");
+        Assert.That(capture.Lines, Does.Contain($"{Resources.HereNowChannel2}: occupancy 1"),
+            "here_now_channel_group printed no occupancy line for my_channel_2");
+        presence.Stop();
+    }
+
     /// <summary>The occupants of one channel of a here now with UUIDs. Throws when the request fails.</summary>
     private static async Task<List<PNHereNowOccupantData>> OccupantsAsync(Pubnub reader, string channel, bool withState)
     {

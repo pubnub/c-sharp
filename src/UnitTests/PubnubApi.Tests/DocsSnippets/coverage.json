@@ -1189,6 +1189,24 @@
       "mode": "live"
     },
     {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Files/FilesDocsTests.cs",
+      "id": "send_file_custom_cipher_key",
+      "class": "PubnubApi.DocsSnippets.Live.Files.FilesDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Files.FilesDocsTests.SendFileCustomCipherKey",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Files/FilesDocsTests.cs",
+      "id": "download_file_custom_cipher_key",
+      "class": "PubnubApi.DocsSnippets.Live.Files.FilesDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Files.FilesDocsTests.DownloadFileCustomCipherKey",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/GettingStarted/GettingStartedSample.cs",
       "id": "using",
       "class": "",
@@ -1558,6 +1576,15 @@
       "mode": "live"
     },
     {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Presence/PresenceDocsTests.cs",
+      "id": "here_now_channel_group",
+      "class": "PubnubApi.DocsSnippets.Live.Presence.PresenceDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Presence.PresenceDocsTests.HereNowChannelGroup",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
       "id": "using",
       "class": "",
@@ -1883,6 +1910,33 @@
     },
     {
       "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
+      "id": "mobile_push_apns2_collapse_expiration",
+      "class": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests.MobilePushApns2CollapseExpiration",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
+      "id": "message_too_large_status",
+      "class": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests.MessageTooLargeStatus",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
+      "id": "subscription_set_from_two_sets",
+      "class": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDocsTests.SubscriptionSetFromTwoSets",
+      "group": "messaging",
+      "role": "open",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
       "id": "add_datasync_listener",
       "class": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDataSyncDocsTests",
       "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDataSyncDocsTests.AddDataSyncListener",
@@ -1906,6 +1960,15 @@
       "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeDataSyncDocsTests.DataSyncLocalCopySync",
       "group": "datasync",
       "role": "datasync",
+      "mode": "live"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Publish/PublishSubscribeDocsTests.cs",
+      "id": "publish_handle_errors",
+      "class": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeAccessDocsTests",
+      "test": "PubnubApi.DocsSnippets.Live.Publish.PublishSubscribeAccessDocsTests.PublishHandleErrors",
+      "group": "access-manager",
+      "role": "pam",
       "mode": "live"
     },
     {
