@@ -868,11 +868,18 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
 
         var status = await connected.ConfigureAwait(false);
         Assert.That(status.Error, Is.False, "the wildcard subscription reported an error status");
-        var watch = await Watch.Start(pubnub, new[] { Resources.WildcardMember }).ConfigureAwait(false);
+
+        // Listen only: the sample's own foo.* subscription must deliver the message, so this watch subscribes to nothing.
+        var watch = Watch.Listen(pubnub);
         var timetoken = await PublishFrom(DocsClients.Observer(Role.Open), Resources.WildcardMember,
             new { text = "wildcard_subscribe" }).ConfigureAwait(false);
-        var received = await watch.NextMessage(message => message.Timetoken == timetoken).ConfigureAwait(false);
+
+        // The sample subscribes with string, so the wildcard match arrives as PNMessageResult<string>.
+        var received = await watch.NextMessageOf<string>(message => message.Timetoken == timetoken)
+            .ConfigureAwait(false);
         Assert.That(received.Channel, Is.EqualTo(Resources.WildcardMember), "the wildcard did not match foo.bar");
+        Assert.That(received.Subscription, Is.EqualTo(Resources.WildcardChannel),
+            "the message did not arrive through the foo.* subscription");
         watch.Stop();
     }
 

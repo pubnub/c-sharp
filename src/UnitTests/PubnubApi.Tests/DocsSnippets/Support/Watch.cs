@@ -93,11 +93,37 @@ public sealed class Watch
         }
     }
 
+    /// <summary>
+    /// Registers a listener only. It subscribes to nothing, so the events are the ones the sample's own subscription
+    /// produces. Stop does not unsubscribe anything for a watch made this way.
+    /// </summary>
+    /// <param name="client">The client whose events are watched. Its listener list receives the watch.</param>
+    public static Watch Listen(Pubnub client)
+    {
+        var watch = new Watch(client, Array.Empty<string>(), Array.Empty<string>());
+        client.AddListener(new WatchListener(watch));
+        return watch;
+    }
+
     /// <summary>Completes with the first message, recorded or later, that matches.</summary>
     /// <param name="match">Returns true for the wanted message.</param>
     /// <param name="timeout">Longest wait, default 15 s.</param>
     /// <exception cref="TimeoutException">No matching message arrived before the timeout.</exception>
     public Task<PNMessageResult<object>> NextMessage(Func<PNMessageResult<object>, bool> match, TimeSpan? timeout = null)
+    {
+        return NextTyped("message", "message", match, timeout ?? DefaultTimeout);
+    }
+
+    /// <summary>
+    /// Completes with the first message of the given payload type, recorded or later, that matches. The SDK delivers a
+    /// message as PNMessageResult of the type its subscription was made with, so a wildcard subscription made with
+    /// string delivers a PNMessageResult of string even when the watch subscribes to another channel.
+    /// </summary>
+    /// <typeparam name="T">The payload type the message is delivered with.</typeparam>
+    /// <param name="match">Returns true for the wanted message.</param>
+    /// <param name="timeout">Longest wait, default 15 s.</param>
+    /// <exception cref="TimeoutException">No matching message arrived before the timeout.</exception>
+    public Task<PNMessageResult<T>> NextMessageOf<T>(Func<PNMessageResult<T>, bool> match, TimeSpan? timeout = null)
     {
         return NextTyped("message", "message", match, timeout ?? DefaultTimeout);
     }
@@ -186,6 +212,11 @@ public sealed class Watch
             }
 
             stopped = true;
+        }
+
+        if (channels.Length == 0 && channelGroups.Length == 0)
+        {
+            return;
         }
 
         try
