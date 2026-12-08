@@ -15,7 +15,7 @@ alwaysApply: false
 | `src/UnitTests/PubnubApi.Tests` | `net6.0` | NUnit 3, `LangVersion 10`, references `PubnubApi` |
 | `src/UnitTests/PubnubApiPCL.Tests` | `net6.0` | Links the `PubnubApi.Tests` files; the project CI runs |
 | `src/UnitTests/AcceptanceTests` | `net6.0` | SpecFlow + NUnit |
-| `src/PubnubApi.Snippets` | `net8.0` | Docs snippets; built in CI |
+| `src/UnitTests/PubnubApi.Tests/DocsSnippets` | `net10.0` | Docs samples as live tests, own project; see its `README.md` |
 
 ## Linking shared files
 

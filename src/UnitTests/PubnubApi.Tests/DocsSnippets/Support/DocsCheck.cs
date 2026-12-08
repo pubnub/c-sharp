@@ -62,8 +62,9 @@ public sealed class DocsCheckReport
 /// The docs check. It reads the EmbeddedCode tags of the docs pages (a checkout or a git archive), and classifies every
 /// (tag, id) and every whole-file tag that points at pubnub/c-sharp. A classification is live, compile-only or
 /// exception, or NOT COVERED: the file is missing from the repository working tree, the port does not find the id
-/// with the tag's remove and prefixes, or coverage.json does not list it for that path. A ref other than
-/// refs/heads/master is REF.
+/// with the tag's remove and prefixes, or coverage.json does not list it for that path. The file and id are the ones
+/// that repoint.json gives for the embed, or the embed's own when it has no entry. A ref other than refs/heads/master
+/// is REF.
 /// </summary>
 public static class DocsCheck
 {
@@ -219,7 +220,8 @@ public static class DocsCheck
         IReadOnlyList<ExceptionRow> exceptions,
         Repoint repoint)
     {
-        if (!File.Exists(Path.Combine(repoRoot, repoPath.Replace('/', Path.DirectorySeparatorChar))))
+        var filePath = WholeFileLocation(repoint, repoPath);
+        if (!File.Exists(FullPath(repoRoot, filePath)))
         {
             return ("NOT COVERED", "file is missing from the repository working tree");
         }
@@ -229,10 +231,9 @@ public static class DocsCheck
             return ("NOT COVERED", "start and end line ranges are not covered by the check");
         }
 
-        var coveredPath = CoveredWholeFilePath(repoint, repoPath);
-        var excepted = exceptions.Any(e => e.Path == coveredPath);
-        var row = coverage.Files.FirstOrDefault(f => f.Path == coveredPath);
-        return Decide(row?.Mode, excepted, "whole file", coveredPath);
+        var excepted = exceptions.Any(e => e.Path == filePath);
+        var row = coverage.Files.FirstOrDefault(f => f.Path == filePath);
+        return Decide(row?.Mode, excepted, "whole file", filePath);
     }
 
     private static (string Status, string Reason) ClassifyId(
@@ -244,16 +245,16 @@ public static class DocsCheck
         IReadOnlyList<ExceptionRow> exceptions,
         Repoint repoint)
     {
-        var full = Path.Combine(repoRoot, repoPath.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(full))
+        var (filePath, fileId) = IdLocation(repoint, repoPath, id);
+        if (!File.Exists(FullPath(repoRoot, filePath)))
         {
             return ("NOT COVERED", "file is missing from the repository working tree");
         }
 
-        var text = Equivalence.ReadRepoText(repoRoot, repoPath);
+        var text = Equivalence.ReadRepoText(repoRoot, filePath);
         var resolved = SnippetExtractor.ResolveSnippet(text, new SnippetOptions
         {
-            Snippets = new[] { id },
+            Snippets = new[] { fileId },
             Remove = tag.Remove,
             Prefixes = tag.Prefixes,
         });
@@ -263,27 +264,32 @@ public static class DocsCheck
             return ("NOT COVERED", $"id is not found by the port with prefixes {prefixes}");
         }
 
-        var (coveredPath, coveredId) = CoveredLocation(repoint, repoPath, id);
-        var excepted = exceptions.Any(e => e.Path == coveredPath && (e.Ids.Count == 0 || e.Ids.Contains(coveredId)));
-        var row = coverage.Snippets.FirstOrDefault(s => s.Path == coveredPath && s.Id == coveredId);
-        return Decide(row?.Mode, excepted, $"id {coveredId}", coveredPath);
+        var excepted = exceptions.Any(e => e.Path == filePath && (e.Ids.Count == 0 || e.Ids.Contains(fileId)));
+        var row = coverage.Snippets.FirstOrDefault(s => s.Path == filePath && s.Id == fileId);
+        return Decide(row?.Mode, excepted, $"id {fileId}", filePath);
     }
 
     /// <summary>
-    /// The path and id that coverage.json lists for an embed. Until the docs are repointed, an embed still names the old
-    /// sample file, so the matching entry of repoint.json gives the new location. Without an entry the embed is its own.
+    /// The file and id that the check reads for an embed. An embed that has a repoint.json entry is resolved to the
+    /// entry's new path and id, and its old file is not looked at. Without an entry the embed is its own, and the old
+    /// path is checked as before. After the docs repoint, the embeds name the new paths and have no entry.
     /// </summary>
-    private static (string Path, string Id) CoveredLocation(Repoint repoint, string repoPath, string id)
+    private static (string Path, string Id) IdLocation(Repoint repoint, string repoPath, string id)
     {
         var entry = repoint.Entries.FirstOrDefault(e => e.OldPath == repoPath && e.OldId == id);
         return entry == null ? (repoPath, id) : (entry.NewPath, entry.NewId);
     }
 
-    /// <summary>The path that coverage.json lists for a whole-file embed, from the matching whole-file entry of repoint.json.</summary>
-    private static string CoveredWholeFilePath(Repoint repoint, string repoPath)
+    /// <summary>The file that the check reads for a whole-file embed, from the matching whole-file entry of repoint.json.</summary>
+    private static string WholeFileLocation(Repoint repoint, string repoPath)
     {
         var entry = repoint.WholeFiles.FirstOrDefault(f => f.OldPath == repoPath);
         return entry == null ? repoPath : entry.NewPath;
+    }
+
+    private static string FullPath(string repoRoot, string repoPath)
+    {
+        return Path.Combine(repoRoot, repoPath.Replace('/', Path.DirectorySeparatorChar));
     }
 
     private static (string Status, string Reason) Decide(string? mode, bool excepted, string what, string repoPath)
