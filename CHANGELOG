@@ -1,3 +1,7 @@
+v9.4.0 - December 03 2026
+-----------------------------
+- Added: added IDs of the entities inside a relationship to it's delete event data.
+
 v9.3.1 - November 30 2026
 -----------------------------
 - Fixed: add a depth limit to CBOR logic used in ParseToken() to prevent potential StackOverflows.
