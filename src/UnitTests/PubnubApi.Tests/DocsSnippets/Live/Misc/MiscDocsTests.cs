@@ -11,7 +11,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Misc;
 
 /// <summary>
-/// Live tests of the miscellaneous docs samples (src/PubnubApi.Snippets/Misc/MiscSample.cs). The text between a start marker
+/// Live tests of the miscellaneous docs samples. The text between a start marker
 /// and its end marker is the published sample. The arrangement is above it and the assertions below it. The static pubnub
 /// field is the recording client of the open keyset, assigned by each test that uses it outside the markers.
 /// The file samples read and write files in the working folder of the test, so the tests create the files they read and
@@ -117,7 +117,7 @@ public class MiscDocsTests : DocsSnippetTest
             "encrypt_file_basic_usage wrote the picture unencrypted");
         // The sample writes destination_cat_pic.jpg, and decrypt_file_basic_usage reads encrypted_cat_pic.jpg. The name
         // the decrypt sample reads is never written by this sample, so a reader who runs both samples in order gets a
-        // missing file. The test pins that the name is absent after this sample ran (docs finding 12).
+        // missing file. The test pins that the name is absent after this sample ran.
         Assert.That(File.Exists(EncryptedCatPicture), Is.False,
             "encrypt_file_basic_usage wrote encrypted_cat_pic.jpg, so the names of the two samples now match");
         crypto.DecryptFile(DestinationCatPicture, "round_trip_cat_pic.jpg");

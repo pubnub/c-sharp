@@ -8,7 +8,7 @@ using PubnubApi.DocsSnippets.Support;
 
 namespace PubnubApi.DocsSnippets.Offline;
 
-/// <summary>Runs the port on the 77 extractor fixtures, whose expected values come from the docs' TypeScript code.</summary>
+/// <summary>Runs the extractor on the 77 extractor fixtures, whose expected values come from the docs' TypeScript code.</summary>
 [TestFixture]
 public sealed class ExtractorFixtureTests
 {
@@ -45,7 +45,7 @@ public sealed class ExtractorFixtureTests
         }
     }
 
-    /// <summary>The port gives the stored lines of extractSnippets, the stored resolved text and the stored missing ids.</summary>
+    /// <summary>The extractor gives the stored lines of extractSnippets, the stored resolved text and the stored missing ids.</summary>
     [TestCaseSource(nameof(Cases))]
     public void PortMatchesTheDocsOutput(FixtureCase fixture)
     {

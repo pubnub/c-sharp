@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Storage;
 
 /// <summary>
-/// Live tests of the message persistence docs samples (src/PubnubApi.Snippets/Storage/StorageAndPlaybackSample.cs).
+/// Live tests of the message persistence docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys.
@@ -712,7 +712,7 @@ public class StorageAndPlaybackDocsTests : DocsSnippetTest
         Assert.That(marked, Is.EqualTo(stored.OrderBy(token => token).ToList()),
             "the paging returned a message with the marker that the test did not store");
 
-        // The repeats come from the sample paging with EndTimeToken (docs finding 25): legacy History() returns a page
+        // The repeats come from the sample paging with EndTimeToken: legacy History() returns a page
         // oldest first, EndTimeToken is the newest timetoken of that page, and the next call starts there, so each round
         // reads the previous page again minus its newest message. The sample makes no claim about the order of pages.
 

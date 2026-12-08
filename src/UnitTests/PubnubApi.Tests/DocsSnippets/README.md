@@ -4,7 +4,7 @@ This folder holds the tests that run the code samples of the PubNub C# documenta
 The docs embed code from this repository by URL, so a sample that breaks here breaks the docs.
 
 The folder is its own project, `PubnubApi.DocsSnippets.Tests.csproj`, which targets net10.0. The parent project
-`PubnubApi.Tests` (net6.0) excludes this folder, so its tests, framework and count do not change.
+`PubnubApi.Tests` (net6.0) excludes this folder, so the parent project's tests, framework and count are unaffected.
 
 ## Prerequisites
 
@@ -41,9 +41,9 @@ stops with exit code 2 and names the pid that holds the lock.
 ## Layout
 
 - `Support/`: keys (`Env`), redaction, the recording HTTP service, clients, cleanups and console capture.
-- `Live/`: the root setup fixture and the base class of the live tests. Test classes are added in step A3.
+- `Live/`: the root setup fixture and the base class of the live tests.
 - `Maintenance/`: the janitor, the preflight and the recorder smoke tests. The janitor and preflight are described below.
-- `Offline/`: offline tests, added in step A3.
+- `Offline/`: the offline tests.
 - `groups.json`: the groups of live test classes, data only.
 - `Fixtures/`: data files the offline tests read.
 
@@ -170,11 +170,6 @@ set, it reads the keyset and its config through the Admin API and checks the fea
 changing anything. It always runs the live probes. Each probe prints `ok <feature>` or `FAILED <feature>: <reason>`,
 and a failed run lists every failed feature in one message.
 
-## Status
-
-- To be completed in step A3 (live test classes).
-- Janitor and preflight: step A4, done. Both run against the docs keysets.
-
 ## Equivalence and docs check
 
 These checks need no keys. They prove that the published text of each docs sample is what the sample files
@@ -184,10 +179,10 @@ contain, and that every C# embed in the docs is covered by a test.
 
 | Check | Test class | What it proves |
 | --- | --- | --- |
-| Extractor port | `Offline/ExtractorFixtureTests` | `Support/SnippetExtractor.cs` returns the stored `expected`, `resolved` and `missingIds` of all 77 fixtures in `Fixtures/extractor-fixtures.json`. Those values come from the docs' TypeScript `extractSnippets` and `resolveSnippet` (`src/helper/codeSnippetFetcher.ts`, unchanged since `3c69203dc`). |
-| Remove port | `Offline/RemoveFixtureTests` | `ApplyRemove` gives the stored text for the 16 cases in `Fixtures/remove-fixtures.json`. The first case is the whole-file sample with the remove list of its tag. The expected values come from the docs' own `resolveSnippet` (lines 180 to 189, which hold the `remove` loop) on `origin/master` `cad06133d`, run with `tsx`. |
-| Equivalence | `Offline/EquivalenceTests` | Each golden in `Fixtures/goldens.json` equals the text the port extracts from its new location, byte for byte. It also covers the whole-file golden after the tag's `remove` patterns. A new location is an entry in `repoint.json`. |
-| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckRepointTests` | Every `<EmbeddedCode>` tag in `docs/sdks/c-sharp.md` and `docs/sdks/c-sharp/**/*.md(x)` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the port finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones `repoint.json` gives the embed, or its own when there is no entry, so a repointed embed does not need its old file. Every ref must be `refs/heads/master`. |
+| Extractor | `Offline/ExtractorFixtureTests` | `Support/SnippetExtractor.cs` returns the stored `expected`, `resolved` and `missingIds` of all 77 fixtures in `Fixtures/extractor-fixtures.json`. Those values come from the docs' TypeScript `extractSnippets` and `resolveSnippet` (`src/helper/codeSnippetFetcher.ts`, unchanged since `3c69203dc`). |
+| Remove | `Offline/RemoveFixtureTests` | `ApplyRemove` gives the stored text for the 16 cases in `Fixtures/remove-fixtures.json`. The first case is the whole-file sample with the remove list of its tag. The expected values come from the docs' own `resolveSnippet` (lines 180 to 189, which hold the `remove` loop) on `origin/master` `cad06133d`, run with `tsx`. |
+| Equivalence | `Offline/EquivalenceTests` | Each golden in `Fixtures/goldens.json` equals the text the extractor extracts from its new location, byte for byte. It also covers the whole-file golden after the tag's `remove` patterns. A new location is an entry in `repoint.json`. |
+| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckRepointTests` | Every `<EmbeddedCode>` tag in `docs/sdks/c-sharp.md` and `docs/sdks/c-sharp/**/*.md(x)` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the extractor finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones `repoint.json` gives the embed, or its own when there is no entry, so a repointed embed does not need its old file. Every ref must be `refs/heads/master`. |
 
 The equivalence check reads the new files from the repository working tree and refuses CRLF, because the docs fetch
 LF bytes. A difference message names the first differing line and shows both lines, with spaces as `·` and tabs as `→`.
@@ -213,8 +208,8 @@ The approved text then replaces the golden for that entry.
 "missingIds" } ] }`. `Fixtures/remove-fixtures.json` is `{ "source": { "docsCommit", ... }, "cases": [ { "name", "text",
 "remove", "expected" } ] }`, where `remove` is a string or an array of strings, as the docs accept.
 
-The fixtures and goldens were generated outside this repository by a small TypeScript runner that imports the
-docs' `codeSnippetFetcher.ts` unchanged. The runner is not part of this change.
+The fixtures and goldens were generated outside this repository by a small TypeScript script that imports the
+docs' `codeSnippetFetcher.ts` unchanged. The script is not in this repository.
 
 ### Commands
 

@@ -12,7 +12,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Logging;
 
 /// <summary>
-/// Live tests of the logging docs samples (src/PubnubApi.Snippets/Logging/LoggingSample.cs). The text between a start marker
+/// Live tests of the logging docs samples. The text between a start marker
 /// and its end marker is the published sample. The arrangement is above it and the assertions below it. The sample uses
 /// placeholder keys, so the tests that need a working subscription or request build a copy with the live open keys.
 /// </summary>
@@ -248,7 +248,7 @@ public class LoggingDocsTests : DocsSnippetTest
 
         // The sample prints the default level, and its client makes no request, so no entry of a lower level is written.
         Assert.That(capture.Lines.Contains("None"), Is.True, "the default log level of a new configuration is not None");
-        // Pinned SDK finding: Pubnub.SetLogger (src/Api/PubnubApi/Pubnub.cs:1204) writes the configuration dump with
+        // Pinned: Pubnub.SetLogger (src/Api/PubnubApi/Pubnub.cs:1204) writes the configuration dump with
         // logger.Debug directly, without the level check, so a logger added to a Warn client still gets one DEBUG entry.
         // The pin fails when the SDK is fixed. Trace and Info entries are not written.
         Assert.That(capture.Lines.Count(line => line.StartsWith("TRACE ", StringComparison.Ordinal)
@@ -289,8 +289,8 @@ public class LoggingDocsTests : DocsSnippetTest
             .ExecuteAsync()
             .ConfigureAwait(false);
         Assert.That(refused.Status.Error, Is.True, "the publish with the invalid key was not refused");
-        // Pinned observation, not the draft claim: a refused publish at the Warn level writes no Warn or Error entry in this
-        // SDK. The status is the only sign of the refusal. Absence is shown by a fixed wait, which the observation needs.
+        // Pinned observation: a refused publish at the Warn level writes no Warn or Error entry in this SDK.
+        // The status is the only sign of the refusal. Absence is shown by a fixed wait, which the observation needs.
         await Wait.SleepToProveAbsence(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
         var written = capture.Lines.Skip(failureMark)
             .Count(line => line.StartsWith("WARN ", StringComparison.Ordinal) || line.StartsWith("ERROR ", StringComparison.Ordinal));

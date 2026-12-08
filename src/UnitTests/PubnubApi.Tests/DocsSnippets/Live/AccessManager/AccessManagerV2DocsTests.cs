@@ -8,7 +8,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.AccessManager;
 
 /// <summary>
-/// Live tests of the legacy v2 grant samples (src/PubnubApi.Snippets/AccessManager/AccessManagerV2Sample.cs) on the
+/// Live tests of the legacy v2 grant docs samples on the
 /// Access Manager keyset, with the secret key. Every grant is closed by the test's cleanup: the same scope granted again
 /// with every permission off. A grant without channels, or with application level scope, opens the whole keyset until
 /// it is closed, so the cleanup of those tests is the one that matters most.
@@ -47,7 +47,7 @@ public class AccessManagerV2DocsTests : DocsSnippetTest
             "the documented configuration has a secret key, so the pin below no longer holds");
         DocsClients.Track(pubnub);
 
-        // Pinned, docs finding 9: the documented client has no secret key. The v2 grant throws MissingMemberException
+        // Pinned: the documented client has no secret key. The v2 grant throws MissingMemberException
         // before it sends a request, because the grant needs the secret key (src/Api/PubnubApi/EndPoint/Access/GrantOperation.cs:202).
         Assert.ThrowsAsync<MissingMemberException>(() => pubnub.Grant()
             .Channels(new string[] { Resources.Ch3 })

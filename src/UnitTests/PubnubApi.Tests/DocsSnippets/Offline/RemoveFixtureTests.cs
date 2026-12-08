@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Offline;
 
 /// <summary>
-/// Runs the port's remove step on the fixtures made by the docs' own resolveSnippet (origin/master, lines 180-189).
+/// Runs the extractor's remove step on the fixtures made by the docs' own resolveSnippet (origin/master, lines 180-189).
 /// The first case is the whole-file sample with the remove list of the tag at docs/sdks/c-sharp.md.
 /// </summary>
 [TestFixture]
@@ -44,7 +44,7 @@ public sealed class RemoveFixtureTests
         }
     }
 
-    /// <summary>The port's ApplyRemove, and resolveSnippet with only remove, both give the stored text.</summary>
+    /// <summary>The extractor's ApplyRemove, and resolveSnippet with only remove, both give the stored text.</summary>
     [TestCaseSource(nameof(Cases))]
     public void PortMatchesTheDocsRemove(RemoveCase fixture)
     {

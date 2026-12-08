@@ -8,7 +8,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Push;
 
 /// <summary>
-/// Live tests of the mobile push docs samples (src/PubnubApi.Snippets/Push/PushSample.cs).
+/// Live tests of the mobile push docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys. Push is enabled on the open keyset only.
@@ -123,7 +123,7 @@ public class PushDocsTests : DocsSnippetTest
     [Test]
     public async Task AddDeviceToChannelRuns()
     {
-        // Pins SDK finding 7 (src/Api/PubnubApi/EndPoint/Push/AddPushChannelOperation.cs:197-199): the refused push add is
+        // Pins the SDK behavior at src/Api/PubnubApi/EndPoint/Push/AddPushChannelOperation.cs:197-199: the refused push add is
         // reported as success. This test must flip when the SDK is fixed: then the copy's status reports the error.
         // The sample's requests go to the demo keyset, which accepts them: both callbacks print the success line. The
         // requests are not recorded, so the same two calls are made by a recorded copy with the demo keys, and the copy's

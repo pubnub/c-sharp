@@ -38,7 +38,7 @@ public sealed record RepointWholeFile(string OldPath, string NewPath, IReadOnlyL
 public sealed record Repoint(IReadOnlyList<RepointEntry> Entries, IReadOnlyList<RepointWholeFile> WholeFiles);
 
 /// <summary>
-/// The equivalence check: every golden that has a repoint entry must equal the text the port extracts from the
+/// The equivalence check: every golden that has a repoint entry must equal the text the extractor extracts from the
 /// new file, byte for byte (or the approved text). The check runs on the repository working tree, which the docs
 /// fetch from the branch's blobs, so it refuses CRLF. The pure functions take in-memory text, and the file
 /// functions wrap them.
@@ -112,7 +112,7 @@ public static class Equivalence
     }
 
     /// <summary>
-    /// Reads a repository file the way the port sees it: the bytes decoded as UTF-8, with a byte order mark kept
+    /// Reads a repository file the way the extractor sees it: the bytes decoded as UTF-8, with a byte order mark kept
     /// as U+FEFF (the docs fetch the raw bytes).
     /// </summary>
     public static string ReadRepoText(string repoRoot, string repoPath)
@@ -162,7 +162,7 @@ public static class Equivalence
 
     /// <summary>
     /// Checks one golden id against its repoint entry, given the text of the new file. Returns null when it passes.
-    /// The new id is extracted with the port and the default prefixes.
+    /// The new id is extracted with the extractor and the default prefixes.
     /// </summary>
     public static string? CheckSnippetText(GoldenSnippet golden, RepointEntry entry, string newFileText)
     {

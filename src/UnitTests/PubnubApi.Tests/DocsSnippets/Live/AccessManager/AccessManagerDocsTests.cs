@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.AccessManager;
 
 /// <summary>
-/// Live tests of the Access Manager token samples (src/PubnubApi.Snippets/AccessManager/AccessManagerSample.cs) on the
+/// Live tests of the Access Manager token docs samples on the
 /// Access Manager keyset. The static pubnub field is the recording server client, which holds the secret key that grants
 /// and revokes need. Every token a test grants is revoked, by the sample's own call or by the test's cleanup.
 /// </summary>
@@ -47,7 +47,7 @@ public class AccessManagerDocsTests : DocsSnippetTest
             "the documented configuration has a secret key, so the pin below no longer holds");
         DocsClients.Track(pubnub);
 
-        // Pinned, docs finding 9: the documented client has no secret key. GrantToken throws MissingMemberException
+        // Pinned: the documented client has no secret key. GrantToken throws MissingMemberException
         // before it sends a request, because the Access Manager grant needs the secret key
         // (src/Api/PubnubApi/EndPoint/Access/GrantTokenOperation.cs:198).
         Assert.ThrowsAsync<MissingMemberException>(() => pubnub.GrantToken().TTL(1).ExecuteAsync());
@@ -1109,7 +1109,7 @@ public class AccessManagerDocsTests : DocsSnippetTest
     [Test]
     public async Task ParseTokenCategories()
     {
-        // Pinned, docs finding 15: the fixed token does not decode, so ParseToken returns null, and the sample reads
+        // Pinned: the fixed token does not decode, so ParseToken returns null, and the sample reads
         // Categories on that null without a check. The sample throws NullReferenceException.
         Assert.That(() =>
         {
@@ -1201,7 +1201,7 @@ public class AccessManagerDocsTests : DocsSnippetTest
 }
 
 /// <summary>
-/// Live tests of the DataSync token samples (src/PubnubApi.Snippets/AccessManager/AccessManagerSample.cs). The DataSync
+/// Live tests of the DataSync token docs samples. The DataSync
 /// keyset needs a token for its DataSync objects, and its grants need the secret key of the DataSync keyset.
 /// </summary>
 public class AccessManagerDataSyncDocsTests : DocsSnippetTest

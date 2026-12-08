@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.MessageActions;
 
 /// <summary>
-/// Live tests of the message actions docs samples (src/PubnubApi.Snippets/MessageActions/MessageActionsSample.cs).
+/// Live tests of the message actions docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys.
@@ -140,8 +140,8 @@ public class MessageActionsDocsTests : DocsSnippetTest
         // snippet.end
 
         // Pinned behavior, observed live: the sample's fixed timetokens name no action of the channel, and the service
-        // answers the removal with HTTP 400. The request is sent without the Uuid line, so the SDK no longer throws for it
-        // (SDK finding 6 is not reached). The sample's callback prints nothing, so the status is the only answer to pin.
+        // answers the removal with HTTP 400. The request is sent without the Uuid line, so the SDK no longer throws for it.
+        // The sample's callback prints nothing, so the status is the only answer to pin.
         var removeCall = await recorder
             .WaitFor(PNOperationType.PNRemoveMessageActionOperation, RecordTimeout, mark)
             .ConfigureAwait(false);

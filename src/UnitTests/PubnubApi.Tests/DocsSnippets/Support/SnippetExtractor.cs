@@ -34,13 +34,13 @@ public sealed class SnippetOptions
 public sealed record ResolvedSnippet(string Content, IReadOnlyList<string> MissingIds);
 
 /// <summary>
-/// A line-by-line port of the docs' snippet extractor (<c>src/helper/codeSnippetFetcher.ts</c> on docs
+/// A line-by-line C# translation of the docs' snippet extractor (<c>src/helper/codeSnippetFetcher.ts</c> on docs
 /// <c>origin/master</c>, blob unchanged since <c>3c69203dc</c>). Method names follow the TypeScript functions.
-/// Every block cites the TypeScript lines it ports.
+/// Every block cites the TypeScript lines it translates.
 /// The regex patterns go through <see cref="TranslatePattern"/>, which gives them JavaScript semantics
 /// (ASCII <c>\d</c> and <c>\w</c>, the JavaScript whitespace set for <c>\s</c>, <c>.</c> not matching CR, and
 /// <c>$</c> matching only at the end of the input), so that .NET matches exactly what the docs match.
-/// The <c>debug</c> option of the TypeScript code is not ported, because it only writes to the console.
+/// The <c>debug</c> option of the TypeScript code is not supported, because it only writes to the console.
 /// </summary>
 public static class SnippetExtractor
 {
@@ -92,7 +92,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// Resolves the content to show from already-fetched source text. Port of <c>resolveSnippet</c>
+    /// Resolves the content to show from already-fetched source text. Translation of <c>resolveSnippet</c>
     /// (codeSnippetFetcher.ts lines 168-235). The docs' remove patterns run first (lines 178-189).
     /// </summary>
     public static ResolvedSnippet ResolveSnippet(string source, SnippetOptions options)
@@ -129,7 +129,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// Removes every match of each pattern, in order, with the empty string. Port of the loop at
+    /// Removes every match of each pattern, in order, with the empty string. Translation of the loop at
     /// codeSnippetFetcher.ts lines 186-189 (<c>data.replace(new RegExp(pattern, 'g'), "")</c>), which is what the
     /// EmbeddedCode component and the remark plugin both run for a <c>remove</c> prop (through resolveSnippet).
     /// </summary>
@@ -145,7 +145,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// Returns the source lines from <paramref name="start"/> (1-based) to <paramref name="end"/>. Port of
+    /// Returns the source lines from <paramref name="start"/> (1-based) to <paramref name="end"/>. Translation of
     /// <c>slice</c> (codeSnippetFetcher.ts lines 288-298). Zero means no bound.
     /// </summary>
     public static IReadOnlyList<string> Slice(IReadOnlyList<string> lines, int start, int end)
@@ -165,7 +165,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// Extracts the lines of each requested id. Port of <c>extractSnippets</c> (codeSnippetFetcher.ts lines 360-573).
+    /// Extracts the lines of each requested id. Translation of <c>extractSnippets</c> (codeSnippetFetcher.ts lines 360-573).
     /// The result is the lines of all ids in request order, with no separator. An id with no lines is skipped.
     /// </summary>
     public static IReadOnlyList<string> ExtractSnippets(string content, IReadOnlyList<string> snippetIds, IReadOnlyList<string> prefixInput)
@@ -176,7 +176,7 @@ public static class SnippetExtractor
             return new[] { content };
         }
 
-        // Lines 372-375. The TypeScript pushes '// ' onto the caller's array. This port copies the list instead,
+        // Lines 372-375. The TypeScript pushes '// ' onto the caller's array. This translation copies the list instead,
         // which gives the same results because every call that needs the list adds the same default.
         var prefixes = prefixInput.ToList();
         if (prefixes.Count == 0)
@@ -313,7 +313,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// The requested ids that yield no code. Port of <c>findMissingSnippetIds</c> (codeSnippetFetcher.ts lines 582-590),
+    /// The requested ids that yield no code. Translation of <c>findMissingSnippetIds</c> (codeSnippetFetcher.ts lines 582-590),
     /// which asks <see cref="ExtractSnippets"/> one id at a time.
     /// </summary>
     public static IReadOnlyList<string> FindMissingSnippetIds(string content, IReadOnlyList<string> snippetIds, IReadOnlyList<string> prefixInput)
@@ -324,7 +324,7 @@ public static class SnippetExtractor
     }
 
     /// <summary>
-    /// Removes the common indentation of the non-blank lines. Port of <c>unindentCode</c> (codeSnippetFetcher.ts
+    /// Removes the common indentation of the non-blank lines. Translation of <c>unindentCode</c> (codeSnippetFetcher.ts
     /// lines 304-328). Indentation is counted in UTF-16 characters. Blank lines are returned as they are.
     /// </summary>
     internal static IReadOnlyList<string> UnindentCode(IReadOnlyList<string> lines)

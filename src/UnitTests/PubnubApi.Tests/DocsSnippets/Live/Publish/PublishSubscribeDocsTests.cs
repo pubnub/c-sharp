@@ -10,7 +10,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Publish;
 
 /// <summary>
-/// Live tests of the publish and subscribe docs samples (src/PubnubApi.Snippets/Publish/PublishSubscribeSample.cs).
+/// Live tests of the publish and subscribe docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys.
@@ -1762,8 +1762,7 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
         // snippet.end
 
         // Pinned behavior, observed live: the service answers both the 40 KiB POST and the 40 KiB GET with HTTP 400, not
-        // the 413 and 414 the draft expected. Both print the unknown category, which the SDK gives a 400 without a known
-        // category. The draft's status codes are wrong for this keyset (see the report).
+        // HTTP 413 or 414. Both print the unknown category, which the SDK gives a 400 without a known category.
         Assert.That(post.Status.Error, Is.True, "the oversized POST publish was not refused");
         Assert.That(post.Status.StatusCode, Is.EqualTo(400), "the oversized POST publish was not answered with 400");
         Assert.That(get.Status.Error, Is.True, "the oversized GET publish was not refused");
@@ -1819,8 +1818,8 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
         Assert.That(recorder.Calls.Skip(mark).Any(), Is.False, "the local calls sent a request");
 
         // The live copy: after a subscription the call no longer throws. Observed live: it returns an empty list although
-        // the client is subscribed to channel1 (the Watch reaches connected), so the list is pinned as observed and flagged
-        // as an SDK finding in the report rather than asserted as the channel list.
+        // the client is subscribed to channel1 (the Watch reaches connected), so the list is pinned as observed rather than
+        // asserted as the channel list.
         var watch = await Watch.Start(pubnub, new[] { Resources.Channel1 }).ConfigureAwait(false);
         var subscribed = pubnub.GetSubscribedChannels();
         watch.Stop();
@@ -2231,8 +2230,8 @@ public class PublishSubscribeAccessDocsTests : DocsSnippetTest
         LogPublishResult(await pubnub.Publish().Channel("").Message("hello").ExecuteAsync());
         // snippet.end
 
-        // The network failure row. A listener that is stopped at once leaves a port that refuses connections, and a client
-        // with that origin gets the network failure. The sample's function prints the row, so the sample text is unchanged.
+        // The network failure case. A listener that is stopped at once leaves a port that refuses connections, and a client
+        // with that origin gets the network failure. The sample's function prints the error line, so the sample text is unchanged.
         var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
         probe.Start();
         var refusedPort = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
@@ -2260,7 +2259,7 @@ public class PublishSubscribeAccessDocsTests : DocsSnippetTest
             "publish_handle_errors printed no error line for the empty channel");
         // Pinned behavior, observed live: the refused connection is reported as PNUnknownCategory, not as the network
         // issues category, so the sample's network branch does not run and the line takes the generic error form. The
-        // message names the refused connection (SDK finding in the report).
+        // message names the refused connection.
         Assert.That(capture.Lines[3].StartsWith("Error (PNUnknownCategory): ", StringComparison.Ordinal), Is.True,
             "publish_handle_errors printed no PNUnknownCategory line for the refused origin");
         Assert.That(capture.Lines[3], Does.Contain("Connection refused"),

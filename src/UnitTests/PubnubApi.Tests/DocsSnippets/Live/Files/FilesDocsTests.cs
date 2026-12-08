@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Files;
 
 /// <summary>
-/// Live tests of the files docs samples (src/PubnubApi.Snippets/Files/FilesSample.cs). The text between a start marker
+/// Live tests of the files docs samples. The text between a start marker
 /// and its end marker is the published sample. The arrangement is above it and the assertions below it. The static
 /// pubnub field is the recording client of the open keyset, assigned in SetUp, so the samples send their requests with
 /// the live keys.
@@ -364,12 +364,12 @@ public class FilesDocsTests : DocsSnippetTest
         var publishCall = await recorder
             .WaitFor(PNOperationType.PNPublishFileMessageOperation, RecordTimeout, mark)
             .ConfigureAwait(false);
-        // Finding: the server accepts a file message for a file id it never issued. The publish answers HTTP 200 and
+        // Observed: the server accepts a file message for a file id it never issued. The publish answers HTTP 200 and
         // returns a published message, so the file message is stored and sent to subscribers. The SDK also flags that
-        // success as an error (SDK finding 5, PublishFileMessage.cs:198 and StatusBuilder.cs:31), so the sample's error
+        // success as an error (PublishFileMessage.cs:198 and StatusBuilder.cs:31), so the sample's error
         // flag is true while the message was published.
         Assert.That(publishFileMsgResponse.Status.Error, Is.True,
-            "the publish of the sample file message no longer reports the SDK finding 5 error flag");
+            "the publish of the sample file message no longer reports the error flag that the SDK sets on a successful file publish");
         Assert.That(publishFileMsgResponse.Status.Category, Is.EqualTo(PNStatusCategory.PNAcknowledgmentCategory),
             "the publish of the sample file message did not report the acknowledgment category");
         Assert.That(publishFileMsgResponse.Status.StatusCode, Is.EqualTo(200),
@@ -391,11 +391,11 @@ public class FilesDocsTests : DocsSnippetTest
                 .Message("This is a sample message")
                 .ExecuteAsync()
                 .ConfigureAwait(false);
-            // SDK finding 5: PublishFileMessage.cs:198 builds the status without setting GotJsonResponse (Publish sets it
+            // PublishFileMessage.cs:198 builds the status without setting GotJsonResponse (Publish sets it
             // at PublishOperation.cs:230), so StatusBuilder.cs:31 marks a successful file publish as an error. The pins
             // below assert the error flag and the acknowledgment category, and the published message comes from the result.
             // When the SDK is fixed, the Error assertion fails: flip it to false, and then this is a plain success check.
-            Assert.That(live.Status.Error, Is.True, "the file publish no longer reports the SDK finding 5 error flag");
+            Assert.That(live.Status.Error, Is.True, "the file publish no longer reports the error flag that the SDK sets on a successful file publish");
             Assert.That(live.Status.Category, Is.EqualTo(PNStatusCategory.PNAcknowledgmentCategory),
                 "the file publish did not report the acknowledgment category");
             Assert.That(live.Result, Is.Not.Null, "the file message of the uploaded file was not published");

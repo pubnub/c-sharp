@@ -1,15 +1,15 @@
 name: Live tests
 
-# Live docs snippet tier of the C# SDK docs (src/UnitTests/PubnubApi.Tests/DocsSnippets/): every code sample that the
+# Live docs snippet tests of the C# SDK docs (src/UnitTests/PubnubApi.Tests/DocsSnippets/): every code sample that the
 # public C# SDK docs embed from this repository, run against the real PubNub service.
 # Runs on non-draft pull requests into master from this repository, and on demand. No scheduled runs. Draft pull
 # requests and pull requests from forks run no live job (no secrets for fork code). Not a required check.
 #
-# One live job per API group. The groups and their test classes are in groups.json next to the tier README. The offline
-# job turns that file into the job matrix, so a new group needs no change here except the `group` input options below
-# (the offline tests check that they match). The matrix runs one group at a time (max-parallel: 1, the keysets are
-# shared by the groups) and does not stop at a failed group (fail-fast: false), so every group reports its own result
-# and the run is red when any group failed. Each group runs the janitor of the tier before and after its tests, and the
+# One live job per API group. The groups and their test classes are in groups.json next to the README of that folder.
+# The offline job turns that file into the job matrix, so a new group needs no change here except the `group` input
+# options below (the offline tests check that they match). The matrix runs one group at a time (max-parallel: 1, the
+# keysets are shared by the groups) and does not stop at a failed group (fail-fast: false), so every group reports its
+# own result and the run is red when any group failed. Each group runs the janitor before and after its tests, and the
 # workflow runs it again after a failure or a cancel, so each group can be re-run alone.
 #
 # Secrets: the live jobs take the docs keys only from the repository secrets (SDK_DOCS_CSHARP_* names), passed as
@@ -28,12 +28,12 @@ on:
   workflow_dispatch:
     inputs:
       group:
-        description: 'Run only this group (groups.json of the docs tier). "all" runs every group, one after another.'
+        description: 'Run only this group (groups.json of the docs snippet tests). "all" runs every group, one after another.'
         required: false
         default: 'all'
         type: choice
         # Must list 'all' and then every group name of groups.json, in file order (checked by the offline tests,
-        # the groups check of the tier).
+        # the groups check).
         options:
           - all
           - messaging
@@ -47,9 +47,9 @@ on:
         default: ''
         type: string
 
-# One live run at a time for the whole workflow: the tier uses fixed resource names on shared keysets, so the jobs of
-# two runs must never interleave. This group never cancels in progress, because that would also cancel the run of
-# another pull request. A new push to a pull request cancels the older live runs of the same pull request through
+# One live run at a time for the whole workflow: the docs snippet tests use fixed resource names on shared keysets, so
+# the jobs of two runs must never interleave. This group never cancels in progress, because that would also cancel the
+# run of another pull request. A new push to a pull request cancels the older live runs of the same pull request through
 # cancel-superseded-live-runs.yml (a run that waits for this group cannot cancel itself). Runs that get no live jobs
 # (draft or fork pull requests) take one group per pull request and cancel their own older run.
 concurrency:
@@ -168,7 +168,7 @@ jobs:
             args+=(--filter "$FILTER")
           fi
           src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh "${args[@]}"
-      # After a failure or a cancel the tier's own teardown may not have run (killed process): revoke the application
+      # After a failure or a cancel the test teardown may not have run (killed process): revoke the application
       # level Access Manager grants and remove the leftovers, so a keyset is never left open. Skipped when the build
       # itself failed, because the janitor is built from the same project.
       - name: Revoke grants and clean up

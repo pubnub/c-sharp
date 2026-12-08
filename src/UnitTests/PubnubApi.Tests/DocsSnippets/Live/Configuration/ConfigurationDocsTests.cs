@@ -19,7 +19,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.Configuration;
 
 /// <summary>
-/// Live tests of the configuration docs samples (src/PubnubApi.Snippets/Configuration/ConfigurationSample.cs).
+/// Live tests of the configuration docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. Most samples build their own client with placeholder keys, so every test asserts the documented
 /// values, tracks the sample's client, and then makes one call with a live client that has the live keys and the same
@@ -731,8 +731,8 @@ public class ConfigurationDocsTests : DocsSnippetTest
         await SetStateLeaveAndRejoinAsync(true, keptUser, keptChannel).ConfigureAwait(false);
         // Observed: after the leave and the rejoin the service holds no state for the user, even with the documented
         // setting. The SDK removes the channel from its local copy of the state on Unsubscribe
-        // (UnsubscribeEndpoint.cs, the MaintainPresenceState block), so the rejoin sends no state. The draft expected the
-        // state to be sent again; this pin records what the SDK does, and the difference is reported as a finding.
+        // (UnsubscribeEndpoint.cs, the MaintainPresenceState block), so the rejoin sends no state. Expecting the state to
+        // be sent again on the rejoin does not hold, so this pin records what the SDK does.
         await Wait.SleepToProveAbsence(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
         var kept = await ReadStateAsync(observer, keptChannel, keptUser).ConfigureAwait(false);
         Assert.That(kept, Is.Null, "the state was sent again on the rejoin with the documented setting");

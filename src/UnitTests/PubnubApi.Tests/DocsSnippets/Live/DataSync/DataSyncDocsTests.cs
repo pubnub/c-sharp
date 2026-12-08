@@ -9,7 +9,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.DataSync;
 
 /// <summary>
-/// Live tests of the pubnub_init region of the DataSync docs samples (src/PubnubApi.Snippets/DataSync/DataSyncSample.cs).
+/// Live tests of the pubnub_init region of the DataSync docs samples.
 /// The sample's client has no keys of the DataSync keyset, so the region runs on the open role and is the only test of
 /// this class on that role.
 /// </summary>

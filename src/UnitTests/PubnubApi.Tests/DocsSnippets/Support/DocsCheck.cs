@@ -61,7 +61,7 @@ public sealed class DocsCheckReport
 /// <summary>
 /// The docs check. It reads the EmbeddedCode tags of the docs pages (a checkout or a git archive), and classifies every
 /// (tag, id) and every whole-file tag that points at pubnub/c-sharp. A classification is live, compile-only or
-/// exception, or NOT COVERED: the file is missing from the repository working tree, the port does not find the id
+/// exception, or NOT COVERED: the file is missing from the repository working tree, the extractor does not find the id
 /// with the tag's remove and prefixes, or coverage.json does not list it for that path. The file and id are the ones
 /// that repoint.json gives for the embed, or the embed's own when it has no entry. A ref other than refs/heads/master
 /// is REF.

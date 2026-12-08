@@ -46,7 +46,7 @@ public sealed class DocsCheckRepointTests
         Assert.That(report.Problems[0].Reason, Is.EqualTo(MissingFile));
     }
 
-    /// <summary>The port must find the repointed id in the new file.</summary>
+    /// <summary>The extractor must find the repointed id in the new file.</summary>
     [Test]
     public void RepointedEmbedNeedsTheNewIdInTheNewFile()
     {

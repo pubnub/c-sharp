@@ -7,8 +7,8 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.GettingStarted;
 
 /// <summary>
-/// Live test of the getting started docs sample (GettingStartedSample.cs in this folder, the byte-identical copy of
-/// src/PubnubApi.Snippets/GettingStarted/GettingStartedSample.cs). The page embeds the whole file, so the test runs the
+/// Live test of the getting started docs sample (GettingStartedSample.cs in this folder, a byte-identical copy of the
+/// docs sample). The page embeds the whole file, so the test runs the
 /// sample's Main in process on the demo keyset, which the sample itself uses. The sample's client is private to the
 /// sample, so the test finds it through the sample's private static field and tracks it for teardown.
 /// </summary>

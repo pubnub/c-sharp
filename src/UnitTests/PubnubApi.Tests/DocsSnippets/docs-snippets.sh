@@ -208,7 +208,7 @@ cmd_maintenance() {
     cmd_build
     run_tests "FullyQualifiedName~PubnubApi.DocsSnippets.Maintenance.$class"
     if [ "$TEST_NO_MATCH" = 1 ]; then
-        echo "$label: not implemented yet"
+        echo "$label: no tests matched the filter for $class" >&2
         exit 1
     fi
     exit "$TEST_EXIT"

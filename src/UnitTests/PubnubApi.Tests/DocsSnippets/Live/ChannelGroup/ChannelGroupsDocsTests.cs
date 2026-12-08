@@ -8,7 +8,7 @@ using PubnubApi.DocsSnippets.Support;
 namespace PubnubApi.DocsSnippets.Live.ChannelGroup;
 
 /// <summary>
-/// Live tests of the channel group docs samples (src/PubnubApi.Snippets/ChannelGroup/ChannelGroupsSample.cs).
+/// Live tests of the channel group docs samples.
 /// The text between a start marker and its end marker is the published sample. The arrangement is above it and the
 /// assertions below it. The static pubnub field is the recording client of the open keyset, assigned in SetUp, so the
 /// samples that use the shared client send their requests with the live keys.
