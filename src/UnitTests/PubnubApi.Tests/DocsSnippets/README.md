@@ -112,6 +112,8 @@ nothing more.
   `[Test]` method in the same file that runs it. H2 then looks at that method's body.
 - `// lint: compile-only <reason>` right after `// snippet.end` marks a region that is compiled but not run. The reason
   is required.
+- `// lint: no-request <reason>` right after `// snippet.end` marks a live region whose `catch` handles an error raised
+  before any request, such as a constructor exception. Rule M7 then needs no `.WaitFor(` call. The reason is required.
 - A region listed in `snippet-exceptions.json` needs no lint comment. Its file is the `path` of the entry, its id is in
   `ids`, and an empty `ids` list covers the whole file. Its mode in `coverage.json` is `exception`. Use the list only for
   text that is published but is not code, such as a JSON example in a `#if false` block.

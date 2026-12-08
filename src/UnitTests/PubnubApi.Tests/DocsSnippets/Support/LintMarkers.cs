@@ -106,8 +106,10 @@ public static class LintMarkers
 
         var assertions = AssertionCode(region);
         // An exception region of a whole-file sample is run by the test that names its class, which asserts its effects,
-        // so the wait rule does not apply to it.
+        // so the wait rule does not apply to it. A region with a no-request lint comment catches an error raised before any
+        // request (a constructor, for example), so it has no request to wait for.
         if (region.Mode != "exception"
+            && string.IsNullOrEmpty(region.NoRequestReason)
             && visible.Any(line => CatchWord.IsMatch(file.Code[line]))
             && !assertions.Any(code => code.Contains(".WaitFor(", StringComparison.Ordinal)))
         {

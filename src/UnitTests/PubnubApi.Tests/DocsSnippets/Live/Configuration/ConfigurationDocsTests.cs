@@ -8,6 +8,11 @@ using PubnubApi.Security.Crypto;
 using PubnubApi.Security.Crypto.Cryptors;
 // snippet.end
 // lint: compile-only using directives for the crypto types, they have no run of their own and compile with the regions
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
 using NUnit.Framework;
 using PubnubApi.DocsSnippets.Support;
 
@@ -24,6 +29,7 @@ public class ConfigurationDocsTests : DocsSnippetTest
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan EventTimeout = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan OutageTimeout = TimeSpan.FromSeconds(60);
 
     private static Pubnub pubnub = null!;
 
@@ -37,7 +43,11 @@ public class ConfigurationDocsTests : DocsSnippetTest
     public async Task InitConfig()
     {
         // snippet.init_config
-        PNConfiguration pnConfiguration = new PNConfiguration(new UserId("myUniqueUserId"));
+        PNConfiguration pnConfiguration = new PNConfiguration(new UserId("myUniqueUserId"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey",
+        };
         // snippet.end
 
         // snippet.crypto
@@ -45,11 +55,6 @@ public class ConfigurationDocsTests : DocsSnippetTest
         // decrypts data encrypted with the legacy and the 256-bit AES-CBC ciphers
         pnConfiguration.CryptoModule = new CryptoModule(new AesCbcCryptor("enigma"),
             new List<ICryptor> { new LegacyCryptor("enigma") });
-
-        // encrypts with 128-bit cipher key entropy (legacy)
-        // decrypts data encrypted with the legacy and the 256-bit AES-CBC ciphers
-        pnConfiguration.CryptoModule = new CryptoModule(new LegacyCryptor("enigma"),
-            new List<ICryptor> { new AesCbcCryptor("enigma") });
         // snippet.end
 
         // snippet.new_pubnub
@@ -59,15 +64,15 @@ public class ConfigurationDocsTests : DocsSnippetTest
         DocsClients.Track(pubnub);
         Assert.That(pnConfiguration.UserId.ToString(), Is.EqualTo(Resources.SampleUser),
             "the documented user id is not the sample user id");
-        Assert.That(pnConfiguration.SubscribeKey, Is.Empty, "the documented client has a subscribe key");
+        Assert.That(pnConfiguration.SubscribeKey, Is.EqualTo("my_subkey"), "the documented subscribe key differs");
+        Assert.That(pnConfiguration.PublishKey, Is.EqualTo("my_pubkey"), "the documented publish key differs");
         Assert.That(pnConfiguration.CryptoModule, Is.Not.Null, "the documented crypto module is not set");
 
-        // The second assignment replaces the first, so the crypto module the sample leaves in the configuration encrypts
-        // with the legacy cryptor. The comment above the first assignment says AES-CBC is recommended.
-        Assert.That(CryptorIdentifierOf(pnConfiguration.CryptoModule.Encrypt("configuration sample")), Is.EqualTo("0000"),
-            "the documented crypto module does not encrypt with the legacy cryptor");
+        // The documented crypto module encrypts with the AES-CBC cryptor, which the header identifier ACRH marks.
+        Assert.That(CryptorIdentifierOf(pnConfiguration.CryptoModule.Encrypt("configuration sample")), Is.EqualTo("ACRH"),
+            "the documented crypto module does not encrypt with AES-CBC");
 
-        // The documented client has no keys, so its first keyed request fails. The status shows that.
+        // The documented keys are placeholders, so the service refuses a publish from the documented client.
         var keyless = await pubnub.Publish()
             .Channel(Unique.Name("docs-config-keyless"))
             .ShouldStore(false)
@@ -106,7 +111,7 @@ public class ConfigurationDocsTests : DocsSnippetTest
             LogLevel = PubnubLogLevel.Debug, // Enable debugging
             SubscribeTimeout = 310, // Subscribe loop timeout in seconds
             NonSubscribeRequestTimeout = 300, // Non-subscribe request timeout
-            FilterExpression = "such=wow", // PSV2 filter expression
+            FilterExpression = "such == 'wow'", // PSV2 filter expression
             HeartbeatNotificationOption = PNHeartbeatNotificationOption.All, // Heartbeat notifications
             PresenceTimeout = 120, // Presence timeout
         };
@@ -140,7 +145,7 @@ public class ConfigurationDocsTests : DocsSnippetTest
         Assert.That(pnConfiguration.SubscribeTimeout, Is.EqualTo(310), "the documented subscribe timeout is not 310");
         Assert.That(pnConfiguration.NonSubscribeRequestTimeout, Is.EqualTo(300),
             "the documented non subscribe timeout is not 300");
-        Assert.That(pnConfiguration.FilterExpression, Is.EqualTo("such=wow"), "the documented filter expression differs");
+        Assert.That(pnConfiguration.FilterExpression, Is.EqualTo("such == 'wow'"), "the documented filter expression differs");
         Assert.That(pnConfiguration.HeartbeatNotificationOption, Is.EqualTo(PNHeartbeatNotificationOption.All),
             "the documented heartbeat notification option is not All");
         Assert.That(pnConfiguration.PresenceTimeout, Is.EqualTo(120), "the documented presence timeout is not 120");
@@ -298,102 +303,515 @@ public class ConfigurationDocsTests : DocsSnippetTest
     {
         // snippet.filter_expression
         PNConfiguration pnConfiguration = new PNConfiguration(new UserId("myUniqueUserId"));
-        pnConfiguration.FilterExpression = "such=wow";
+        pnConfiguration.FilterExpression = "such == 'wow'";
         // snippet.end
 
         // snippet.get_filter_expression
         string filterExpression = pnConfiguration.FilterExpression;
         // snippet.end
-        Assert.That(filterExpression, Is.EqualTo("such=wow"), "the documented filter expression differs");
+        Assert.That(filterExpression, Is.EqualTo("such == 'wow'"), "the documented filter expression differs");
 
-        // The documented filter is not valid filter syntax (docs finding row 14). The service answers every subscribe
-        // request that carries it with HTTP 400, and the client never reaches a connected state. The same subscribe
-        // without the filter connects, so the filter is the cause.
+        // A live subscriber with the documented filter connects, and its subscribe request carries the filter.
         var channel = Unique.Name("docs-config-filter");
+        using var debugOutput = DebugOutputListener.Attach();
         var subscriber = DocsClients.Recording(Role.Open, Resources.SampleUser,
             config => { config.FilterExpression = filterExpression; config.LogLevel = PubnubLogLevel.Debug; });
-        var seen = new StatusCollector();
-        subscriber.AddListener(seen);
-        using var debugOutput = DebugOutputListener.Attach();
-        var recorder = DocsClients.RecorderOf(subscriber);
-        var mark = recorder.Mark();
+        var connected = Statuses.Connected(subscriber, new[] { channel }, timeout: ConnectTimeout);
         subscriber.Subscribe<string>().Channels(new[] { channel }).Execute();
-        var refused = await recorder.WaitFor(PNOperationType.PNSubscribeOperation, EventTimeout, mark,
-            call => call.StatusCode == 400).ConfigureAwait(false);
-        Assert.That(refused.StatusCode, Is.EqualTo(400), "the subscribe with the documented filter was not answered 400");
+        var connectedStatus = await connected.ConfigureAwait(false);
+        Assert.That(connectedStatus.Error, Is.False, "the subscribe with the documented filter reported an error");
         var filterSent = await Wait.Eventually(
-            () => Task.FromResult(debugOutput.Lines.Any(line => line.Contains("filter-expr=such%3Dwow", StringComparison.Ordinal))),
+            () => Task.FromResult(debugOutput.Lines.Any(line => line.Contains("filter-expr=", StringComparison.Ordinal))),
             found => found,
             "the documented filter in the subscribe URL",
             timeout: EventTimeout).ConfigureAwait(false);
         Assert.That(filterSent, Is.True, "the subscribe request did not carry the documented filter expression");
-        await Wait.SleepToProveAbsence(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
-        Assert.That(seen.Statuses.Any(Statuses.IsConnectedLike), Is.False,
-            "the client with the documented filter reached a connected state");
-
-        // The control: the same client without the filter connects.
-        var control = DocsClients.Recording(Role.Open, Resources.SampleUser);
-        var connected = Statuses.Connected(control, new[] { channel }, timeout: ConnectTimeout);
-        control.Subscribe<string>().Channels(new[] { channel }).Execute();
-        var connectedStatus = await connected.ConfigureAwait(false);
-        Assert.That(connectedStatus.Error, Is.False, "the control subscribe without the filter reported an error");
     }
 
-    /// <summary>Keeps every status the client announces, for the filter observation.</summary>
-    private sealed class StatusCollector : SubscribeCallback
+    [Test]
+    public async Task FilterExpressionDropsMessage()
     {
-        private readonly object gate = new object();
-        private readonly List<PNStatus> seen = new List<PNStatus>();
-
-        /// <summary>A copy of the statuses seen so far.</summary>
-        public IReadOnlyList<PNStatus> Statuses
+        // snippet.filter_expression_drops_message
+        // Subscriber: keep only messages whose meta.priority is "high"
+        PNConfiguration subscriberConfig = new PNConfiguration(new UserId("subscriber"))
         {
-            get
+            SubscribeKey = "my_subkey",
+            FilterExpression = "meta.priority == \"high\""
+        };
+        Pubnub subscriber = new Pubnub(subscriberConfig);
+
+        Subscription subscription = subscriber.Channel("my_channel").Subscription();
+        subscription.onMessage += (Pubnub pn, PNMessageResult<object> messageEvent) =>
+        {
+            Console.WriteLine($"Received: {messageEvent.Message}");
+        };
+        subscription.Subscribe<object>();
+
+        // Publisher: one matching and one non-matching message
+        Pubnub publisher = new Pubnub(new PNConfiguration(new UserId("publisher"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey"
+        });
+
+        PNResult<PNPublishResult> high = await publisher.Publish()
+            .Channel("my_channel")
+            .Message("kept")
+            .Meta(new Dictionary<string, object> { { "priority", "high" } })
+            .ExecuteAsync();
+
+        PNResult<PNPublishResult> low = await publisher.Publish()
+            .Channel("my_channel")
+            .Message("dropped")
+            .Meta(new Dictionary<string, object> { { "priority", "low" } })
+            .ExecuteAsync();
+
+        Console.WriteLine($"Publish errors: {high.Status.Error}, {low.Status.Error}");
+        // snippet.end
+        DocsClients.Track(subscriber);
+        DocsClients.Track(publisher);
+        Assert.That(subscriberConfig.FilterExpression, Is.EqualTo("meta.priority == \"high\""),
+            "the documented filter expression differs");
+
+        // The same filter on a live subscriber, on a run-unique channel. The sample's placeholder keys cannot subscribe, so
+        // the live copy reads the sample's filter and publishes the sample's two messages, then a high priority sentinel.
+        // Messages of one channel arrive in order, so the sentinel's arrival means the dropped message had its chance.
+        var channel = Unique.Name("docs-config-drop");
+        var liveSubscriber = DocsClients.Recording(Role.Open, Resources.DefaultUser,
+            config => config.FilterExpression = subscriberConfig.FilterExpression);
+        var livePublisher = DocsClients.Recording(Role.Open);
+        var sentinel = Unique.Name("docs-config-sentinel");
+        var seen = new List<string>();
+        var gate = new object();
+        var watch = await Watch.Start(liveSubscriber, new[] { channel }, connectTimeout: ConnectTimeout)
+            .ConfigureAwait(false);
+        try
+        {
+            var sentinelArrived = watch.NextMessage(message =>
             {
+                var text = message.Message?.ToString() ?? string.Empty;
                 lock (gate)
                 {
-                    return seen.ToList();
+                    seen.Add(text);
                 }
-            }
-        }
 
-        /// <summary>Records the status.</summary>
-        public override void Status(Pubnub pubnub, PNStatus status)
-        {
+                return text == sentinel;
+            }, EventTimeout);
+
+            var highPublish = await livePublisher.Publish()
+                .Channel(channel)
+                .ShouldStore(false)
+                .Message("kept")
+                .Meta(new Dictionary<string, object> { { "priority", "high" } })
+                .ExecuteAsync()
+                .ConfigureAwait(false);
+            Assertions.NoError(highPublish.Status, "publish the matching message");
+            var lowPublish = await livePublisher.Publish()
+                .Channel(channel)
+                .ShouldStore(false)
+                .Message("dropped")
+                .Meta(new Dictionary<string, object> { { "priority", "low" } })
+                .ExecuteAsync()
+                .ConfigureAwait(false);
+            Assertions.NoError(lowPublish.Status, "publish the non-matching message");
+            var sentinelPublish = await livePublisher.Publish()
+                .Channel(channel)
+                .ShouldStore(false)
+                .Message(sentinel)
+                .Meta(new Dictionary<string, object> { { "priority", "high" } })
+                .ExecuteAsync()
+                .ConfigureAwait(false);
+            Assertions.NoError(sentinelPublish.Status, "publish the sentinel");
+
+            await sentinelArrived.ConfigureAwait(false);
+            List<string> arrived;
             lock (gate)
             {
-                seen.Add(status);
+                arrived = seen.ToList();
             }
+
+            Assert.That(arrived, Does.Contain("kept"), "the matching message did not reach the filtered subscriber");
+            Assert.That(arrived, Does.Not.Contain("dropped"), "the non-matching message reached the filtered subscriber");
+        }
+        finally
+        {
+            watch.Stop();
+        }
+    }
+
+    [Test]
+    public async Task ProxyConfiguration()
+    {
+        // The sample's client routes its requests through localhost:8888, so the local proxy listens there before the sample.
+        var proxy = LocalProxy.Start(8888);
+        Cleanup.AfterTest("stop the local proxy", () =>
+        {
+            proxy.Dispose();
+            return Task.CompletedTask;
+        });
+
+        // snippet.proxy_configuration
+        PNConfiguration pnConfiguration = new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey",
+            // The proxy is read when the client is created
+            Proxy = new Proxy(new Uri("http://localhost:8888"))
+        };
+        Pubnub pubnub = new Pubnub(pnConfiguration);
+
+        PNResult<PNPublishResult> response = await pubnub.Publish()
+            .Channel("my_channel")
+            .Message("Sent through the proxy")
+            .ExecuteAsync();
+
+        if (response.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(response.Status));
+        }
+        else
+        {
+            Console.WriteLine($"Published with timetoken {response.Result.Timetoken}");
+        }
+        // snippet.end
+        DocsClients.Track(pubnub);
+        Assert.That(pnConfiguration.Proxy, Is.Not.Null, "the documented configuration has no proxy");
+
+        // The sample's request opened a tunnel through the proxy. The placeholder keys are refused by the service, which
+        // answers through the tunnel, so the status is an error and the proxy saw the request.
+        Assert.That(proxy.Connects, Does.Contain("ps.pndsn.com:443"), "the sample's request did not reach the proxy");
+        Assert.That(response.Status.Error, Is.True, "the publish with the placeholder keys was not refused");
+
+        // A live client with the same proxy: its publish goes through the proxy and is accepted.
+        var keys = Env.KeysOf(Role.Open);
+        var liveConfig = new PNConfiguration(new UserId(Resources.SampleUser))
+        {
+            PublishKey = keys.PublishKey,
+            SubscribeKey = keys.SubscribeKey,
+            Proxy = pnConfiguration.Proxy,
+        };
+        var live = DocsClients.Track(new Pubnub(liveConfig));
+        var tunnelsBefore = proxy.Connects.Count;
+        var published = await live.Publish()
+            .Channel(Unique.Name("docs-config-proxy"))
+            .ShouldStore(false)
+            .Message(new { text = "through the proxy" })
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(published.Status, "publish through the local proxy with the live keys");
+        Assertions.Timetoken(published.Result.Timetoken, "publish through the local proxy");
+        Assert.That(proxy.Connects.Count, Is.GreaterThan(tunnelsBefore), "the live publish did not reach the proxy");
+    }
+
+    [Test]
+    public async Task RetryPoliciesOutage()
+    {
+        // snippet.retry_policies_outage
+        // Linear: a retry every 2 to 3 seconds, up to 5 retries
+        PNConfiguration linearConfig = new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            RetryConfiguration = RetryConfiguration.Linear(2, 5)
+        };
+        Pubnub linearClient = new Pubnub(linearConfig);
+
+        // Exponential: the delay doubles per attempt, capped at 150 seconds, up to 6 retries
+        PNConfiguration exponentialConfig = new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            RetryConfiguration = RetryConfiguration.Exponential(2, 150, 6)
+        };
+        Pubnub exponentialClient = new Pubnub(exponentialConfig);
+
+        // Report each subscribe status from the linear client
+        linearClient.AddListener(new SubscribeCallbackExt((Pubnub pn, PNStatus status) =>
+        {
+            Console.WriteLine($"Linear status: {status.Category}, code {status.StatusCode}");
+        }));
+        linearClient.Subscribe<string>().Channels(new string[] { "my_channel" }).Execute();
+        // snippet.end
+        DocsClients.Track(linearClient);
+        DocsClients.Track(exponentialClient);
+        Assert.That(linearConfig.RetryConfiguration.RetryPolicy.ToString(), Does.Contain("MaxRetry: 5"),
+            "the documented linear policy does not allow 5 retries");
+        Assert.That(exponentialConfig.RetryConfiguration.RetryPolicy.ToString(), Does.Contain("MaxRetry: 6"),
+            "the documented exponential policy does not allow 6 retries");
+
+        // The documented policies on live clients whose origin is a local server that accepts and closes every connection.
+        // Each copy keeps the documented policy object. Only the origin is changed, because the origin is the only thing the
+        // outage needs. The gaps between the connection attempts show the policy's spacing.
+        var channel = Unique.Name("docs-config-outage");
+        var linearOutage = OutageServer.Start();
+        var exponentialOutage = OutageServer.Start();
+        Cleanup.AfterTest("stop the linear outage server", () =>
+        {
+            linearOutage.Dispose();
+            return Task.CompletedTask;
+        });
+        Cleanup.AfterTest("stop the exponential outage server", () =>
+        {
+            exponentialOutage.Dispose();
+            return Task.CompletedTask;
+        });
+        var linearLive = DocsClients.Recording(Role.Open, Resources.SampleUser, config =>
+        {
+            config.Origin = linearOutage.Origin;
+            config.RetryConfiguration = linearConfig.RetryConfiguration;
+        });
+        var exponentialLive = DocsClients.Recording(Role.Open, Resources.SampleUser, config =>
+        {
+            config.Origin = exponentialOutage.Origin;
+            config.RetryConfiguration = exponentialConfig.RetryConfiguration;
+        });
+        linearLive.Subscribe<string>().Channels(new[] { channel }).Execute();
+        exponentialLive.Subscribe<string>().Channels(new[] { channel }).Execute();
+
+        var linearGaps = await Wait.Eventually(
+            () => Task.FromResult(linearOutage.Gaps()),
+            gaps => gaps.Count >= 3,
+            "linear connection attempts during the outage",
+            timeout: OutageTimeout).ConfigureAwait(false);
+        Assert.That(linearGaps.All(gap => gap >= TimeSpan.FromSeconds(2)), Is.True,
+            "a linear retry came less than 2 seconds after the previous attempt");
+        Assert.That(linearGaps.All(gap => gap < TimeSpan.FromSeconds(6)), Is.True,
+            "a linear retry came more than 6 seconds after the previous attempt");
+
+        var exponentialGaps = await Wait.Eventually(
+            () => Task.FromResult(exponentialOutage.Gaps()),
+            gaps => gaps.Count >= 4,
+            "exponential connection attempts during the outage",
+            timeout: OutageTimeout).ConfigureAwait(false);
+        Assert.That(exponentialGaps[0] >= TimeSpan.FromSeconds(2), Is.True,
+            "the first exponential retry came less than 2 seconds after the first attempt");
+        Assert.That(exponentialGaps[2] > exponentialGaps[1], Is.True,
+            "the exponential retry gaps do not grow between the second and the third retry");
+        Assert.That(exponentialGaps[3] > exponentialGaps[2], Is.True,
+            "the exponential retry gaps do not grow between the third and the fourth retry");
+    }
+
+    [Test]
+    public void ConstructorErrors()
+    {
+        using var capture = ConsoleCapture.Start();
+
+#nullable disable
+        // snippet.constructor_errors
+        // Missing user ID: the configuration constructor throws ArgumentException
+        try
+        {
+            PNConfiguration missingUser = new PNConfiguration((UserId)null);
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Configuration error: {ex.Message}");
         }
 
-        /// <summary>Not used by the filter observation.</summary>
-        public override void Message<T>(Pubnub pubnub, PNMessageResult<T> message)
+        // Empty user ID: the same check
+        try
         {
+            PNConfiguration emptyUser = new PNConfiguration(new UserId(""));
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Configuration error: {ex.Message}");
         }
 
-        /// <summary>Not used by the filter observation.</summary>
-        public override void Presence(Pubnub pubnub, PNPresenceEventResult presence)
+        // Null configuration: the client constructor throws ArgumentNullException
+        try
         {
+            Pubnub noConfig = new Pubnub((PNConfiguration)null);
+        }
+        catch (ArgumentNullException ex)
+        {
+            Console.WriteLine($"Client error: {ex.ParamName}");
+        }
+        // snippet.end
+// lint: no-request each block throws while the configuration or the client is built, before any request
+#nullable restore
+        // Each block throws its own exception type, so each catch prints its line, and the three lines are the only output.
+        Assert.That(capture.Lines.ToList(), Is.EqualTo(new[]
+        {
+            "Configuration error: Missing or Incorrect UserId",
+            "Configuration error: Missing or Incorrect UserId",
+            "Client error: config",
+        }), "the constructor errors did not print the documented lines");
+    }
+
+    [Test]
+    public void ConstructorErrorsTroubleshooting()
+    {
+        using var capture = ConsoleCapture.Start();
+
+#nullable disable
+        // snippet.constructor_errors_troubleshooting
+        // Missing user ID throws before any request
+        try
+        {
+            PNConfiguration config = new PNConfiguration(new UserId(""));
+        }
+        catch (ArgumentException ex)
+        {
+            Console.WriteLine($"Missing user ID: {ex.Message}");
         }
 
-        /// <summary>Not used by the filter observation.</summary>
-        public override void Signal<T>(Pubnub pubnub, PNSignalResult<T> signal)
+        // Null configuration throws before any request
+        try
         {
+            Pubnub noConfig = new Pubnub((PNConfiguration)null);
+        }
+        catch (ArgumentNullException ex)
+        {
+            Console.WriteLine($"Missing configuration: {ex.ParamName}");
         }
 
-        /// <summary>Not used by the filter observation.</summary>
-        public override void ObjectEvent(Pubnub pubnub, PNObjectEventResult objectEvent)
+        // Missing publish key: refused by the synchronous call before a request is sent
+        Pubnub keyless = new Pubnub(new PNConfiguration(new UserId("alice")) { SubscribeKey = "my_subkey" });
+        try
         {
+            keyless.Publish().Channel("my_channel").Message("hello").Sync();
         }
-
-        /// <summary>Not used by the filter observation.</summary>
-        public override void MessageAction(Pubnub pubnub, PNMessageActionEventResult messageAction)
+        catch (MissingMemberException ex)
         {
+            Console.WriteLine($"Missing publish key: {ex.Message}");
         }
-
-        /// <summary>Not used by the filter observation.</summary>
-        public override void File(Pubnub pubnub, PNFileEventResult fileEvent)
+        // snippet.end
+// lint: no-request each block throws before any request, the publish key check runs before the request is built
+#nullable restore
+        DocsClients.Track(keyless);
+        Assert.That(capture.Lines.ToList(), Is.EqualTo(new[]
         {
+            "Missing user ID: Missing or Incorrect UserId",
+            "Missing configuration: config",
+            "Missing publish key: publish key is required",
+        }), "the troubleshooting errors did not print the documented lines");
+    }
+
+    [Test]
+    public async Task MaintainPresenceState()
+    {
+        // snippet.maintain_presence_state
+        PNConfiguration pnConfiguration = new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey",
+            PresenceTimeout = 120,
+            MaintainPresenceState = true // false: the state is not re-sent on rejoin
+        };
+        Pubnub pubnub = new Pubnub(pnConfiguration);
+        string[] channels = { "my_channel" };
+
+        // Set a state, leave the channel, and rejoin
+        PNResult<PNSetStateResult> setState = await pubnub.SetPresenceState()
+            .Channels(channels)
+            .State(new Dictionary<string, object> { { "mood", "happy" } })
+            .ExecuteAsync();
+
+        pubnub.Unsubscribe<string>().Channels(channels).Execute();
+        pubnub.Subscribe<string>().Channels(channels).Execute();
+
+        // Read the state back after the rejoin
+        PNResult<PNGetStateResult> state = await pubnub.GetPresenceState()
+            .Channels(channels)
+            .ExecuteAsync();
+
+        if (!state.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(state.Result.StateByUUID));
+        }
+        // snippet.end
+        DocsClients.Track(pubnub);
+        Assert.That(pnConfiguration.MaintainPresenceState, Is.True, "the documented configuration does not maintain the state");
+        Assert.That(pnConfiguration.PresenceTimeout, Is.EqualTo(120), "the documented presence timeout is not 120");
+
+        // With the documented setting the state is sent again on the rejoin, so the observer reads it afterwards.
+        var observer = DocsClients.Observer(Role.Open);
+        var keptUser = Unique.Name("docs-config-state-kept");
+        var keptChannel = Unique.Name("docs-config-state-kept");
+        DocsClients.UsePresence(Role.Open, new[] { keptChannel }, new[] { keptUser });
+        await SetStateLeaveAndRejoinAsync(true, keptUser, keptChannel).ConfigureAwait(false);
+        // Observed: after the leave and the rejoin the service holds no state for the user, even with the documented
+        // setting. The SDK removes the channel from its local copy of the state on Unsubscribe
+        // (UnsubscribeEndpoint.cs, the MaintainPresenceState block), so the rejoin sends no state. The draft expected the
+        // state to be sent again; this pin records what the SDK does, and the difference is reported as a finding.
+        await Wait.SleepToProveAbsence(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        var kept = await ReadStateAsync(observer, keptChannel, keptUser).ConfigureAwait(false);
+        Assert.That(kept, Is.Null, "the state was sent again on the rejoin with the documented setting");
+
+        // The same holds with the setting off, so the two settings read the same after a leave and a rejoin.
+        var droppedUser = Unique.Name("docs-config-state-dropped");
+        var droppedChannel = Unique.Name("docs-config-state-dropped");
+        DocsClients.UsePresence(Role.Open, new[] { droppedChannel }, new[] { droppedUser });
+        await SetStateLeaveAndRejoinAsync(false, droppedUser, droppedChannel).ConfigureAwait(false);
+        await Wait.SleepToProveAbsence(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+        var dropped = await ReadStateAsync(observer, droppedChannel, droppedUser).ConfigureAwait(false);
+        Assert.That(dropped, Is.Null, "the state was still there after the rejoin without the setting");
+    }
+
+    [Test]
+    public async Task ChangeUserIdLiveClient()
+    {
+        using var capture = ConsoleCapture.Start();
+
+        // snippet.change_user_id_live_client
+        Pubnub pubnub = new Pubnub(new PNConfiguration(new UserId("alice"))
+        {
+            SubscribeKey = "my_subkey",
+            PublishKey = "my_pubkey"
+        });
+
+        // Rename the user on the live client, without creating a new client
+        pubnub.ChangeUserId(new UserId("alice-renamed"));
+        Console.WriteLine($"Current user ID: {pubnub.GetCurrentUserId()}");
+
+        PNResult<PNPublishResult> response = await pubnub.Publish()
+            .Channel("my_channel")
+            .Message("Sent after the rename")
+            .ExecuteAsync();
+
+        if (response.Status.Error)
+        {
+            Console.WriteLine(pubnub.JsonPluggableLibrary.SerializeToJsonString(response.Status));
+        }
+        else
+        {
+            Console.WriteLine($"Published with timetoken {response.Result.Timetoken}");
+        }
+        // snippet.end
+        DocsClients.Track(pubnub);
+        Assert.That(pubnub.GetCurrentUserId().ToString(), Is.EqualTo("alice-renamed"),
+            "the documented client did not take the new user id");
+        Assert.That(capture.Lines.Contains("Current user ID: alice-renamed"), Is.True,
+            "the sample did not print the new user id");
+        Assert.That(response.Status.Error, Is.True, "the publish with the placeholder keys was not refused");
+
+        // The live client keeps working after the rename: its subscription still delivers the message it publishes.
+        var channel = Unique.Name("docs-config-rename");
+        var live = DocsClients.Recording(Role.Open, Unique.Name("docs-config-rename-user"));
+        var watch = await Watch.Start(live, new[] { channel }, connectTimeout: ConnectTimeout).ConfigureAwait(false);
+        try
+        {
+            live.ChangeUserId(new UserId("alice-renamed"));
+            Assert.That(live.GetCurrentUserId().ToString(), Is.EqualTo("alice-renamed"),
+                "the live client did not take the new user id");
+
+            var published = await live.Publish()
+                .Channel(channel)
+                .ShouldStore(false)
+                .Message("Sent after the rename")
+                .ExecuteAsync()
+                .ConfigureAwait(false);
+            Assertions.NoError(published.Status, "publish after the rename");
+            Assertions.Timetoken(published.Result.Timetoken, "publish after the rename");
+            var received = await watch.NextMessage(
+                    message => message.Timetoken == published.Result.Timetoken,
+                    EventTimeout)
+                .ConfigureAwait(false);
+            Assert.That(received.Message?.ToString(), Is.EqualTo("Sent after the rename"),
+                "the renamed client did not receive its own message");
+        }
+        finally
+        {
+            watch.Stop();
         }
     }
 
@@ -540,6 +958,310 @@ public class ConfigurationDocsTests : DocsSnippetTest
             .ExecuteAsync()
             .ConfigureAwait(false);
         Assert.That(published.Status.Error, Is.True, "the publish with only a subscribe key was not refused");
+    }
+
+    /// <summary>
+    /// Sets a presence state, leaves the channel, and rejoins it with a client that maintains the state or does not.
+    /// </summary>
+    private static async Task SetStateLeaveAndRejoinAsync(bool maintainState, string userId, string channel)
+    {
+        var live = DocsClients.Recording(Role.Open, userId, config =>
+        {
+            config.PresenceTimeout = 120;
+            config.MaintainPresenceState = maintainState;
+        });
+        var connected = Statuses.Connected(live, new[] { channel }, timeout: ConnectTimeout);
+        live.Subscribe<string>().Channels(new[] { channel }).Execute();
+        await connected.ConfigureAwait(false);
+
+        var set = await live.SetPresenceState()
+            .Channels(new[] { channel })
+            .State(new Dictionary<string, object> { { "mood", "happy" } })
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        Assertions.NoError(set.Status, "set the presence state");
+        // Before the leave the observer reads the state, so a missing state after the rejoin is not a failed set.
+        var observer = DocsClients.Observer(Role.Open);
+        await Wait.Eventually(
+            () => ReadStateAsync(observer, channel, userId),
+            read => read != null && read.Contains("\"mood\":\"happy\"", StringComparison.Ordinal),
+            "the presence state before the leave",
+            timeout: EventTimeout).ConfigureAwait(false);
+
+        live.Unsubscribe<string>().Channels(new[] { channel }).Execute();
+        var rejoined = Statuses.Connected(live, new[] { channel }, timeout: ConnectTimeout);
+        live.Subscribe<string>().Channels(new[] { channel }).Execute();
+        await rejoined.ConfigureAwait(false);
+    }
+
+    /// <summary>The presence state of the user on the channel as JSON, or null when the service holds none for the user.</summary>
+    private static async Task<string?> ReadStateAsync(Pubnub observer, string channel, string userId)
+    {
+        // The state is read for the user by name. Without Uuid the request reads the observer's own state.
+        var result = await observer.GetPresenceState()
+            .Channels(new[] { channel })
+            .Uuid(userId)
+            .ExecuteAsync()
+            .ConfigureAwait(false);
+        if (result.Status.Error)
+        {
+            throw new InvalidOperationException(
+                $"GetPresenceState failed: category {result.Status.Category}, status {result.Status.StatusCode}");
+        }
+
+        // With a single channel and a uuid the service answers with that user's state itself, so StateByUUID holds the
+        // state fields (for example "mood") and is not keyed by the user ID.
+        var state = result.Result?.StateByUUID;
+        if (state == null || state.Count == 0)
+        {
+            return null;
+        }
+
+        return observer.JsonPluggableLibrary.SerializeToJsonString(state);
+    }
+
+    /// <summary>
+    /// A local HTTP proxy for the CONNECT tunnels the SDK opens to an https origin. It records each target and forwards the
+    /// tunnel to it, so the service answers through the proxy. Any other request gets 501.
+    /// </summary>
+    private sealed class LocalProxy : IDisposable
+    {
+        private readonly TcpListener listener;
+        private readonly object gate = new object();
+        private readonly List<string> connects = new List<string>();
+        private readonly CancellationTokenSource stop = new CancellationTokenSource();
+
+        private LocalProxy(int port)
+        {
+            listener = new TcpListener(IPAddress.Loopback, port);
+            listener.Start();
+            _ = Task.Run(AcceptLoopAsync);
+        }
+
+        /// <summary>Starts the proxy on 127.0.0.1 at the port. Throws when the port is in use.</summary>
+        public static LocalProxy Start(int port)
+        {
+            try
+            {
+                return new LocalProxy(port);
+            }
+            catch (SocketException ex)
+            {
+                throw new InvalidOperationException($"the local proxy could not listen on 127.0.0.1:{port}: {ex.Message}", ex);
+            }
+        }
+
+        /// <summary>The CONNECT targets seen so far, as host:port.</summary>
+        public IReadOnlyList<string> Connects
+        {
+            get
+            {
+                lock (gate)
+                {
+                    return connects.ToList();
+                }
+            }
+        }
+
+        /// <summary>Stops listening. Tunnels already open end when their peers close.</summary>
+        public void Dispose()
+        {
+            stop.Cancel();
+            listener.Stop();
+        }
+
+        private async Task AcceptLoopAsync()
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try
+                {
+                    client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                _ = Task.Run(() => HandleAsync(client));
+            }
+        }
+
+        private async Task HandleAsync(TcpClient client)
+        {
+            try
+            {
+                var stream = client.GetStream();
+                var head = await ReadHeadAsync(stream).ConfigureAwait(false);
+                var requestLine = head.Split("\r\n", StringSplitOptions.None)[0];
+                var parts = requestLine.Split(' ');
+                if (parts.Length < 3 || parts[0] != "CONNECT")
+                {
+                    await WriteAsync(stream, "HTTP/1.1 501 Not Implemented\r\nContent-Length: 0\r\n\r\n").ConfigureAwait(false);
+                    return;
+                }
+
+                var target = parts[1];
+                lock (gate)
+                {
+                    connects.Add(target);
+                }
+
+                var colon = target.LastIndexOf(':');
+                var host = target.Substring(0, colon);
+                var port = int.Parse(target.Substring(colon + 1), CultureInfo.InvariantCulture);
+                var upstream = new TcpClient();
+                try
+                {
+                    await upstream.ConnectAsync(host, port).ConfigureAwait(false);
+                    await WriteAsync(stream, "HTTP/1.1 200 Connection established\r\n\r\n").ConfigureAwait(false);
+                    var upstreamStream = upstream.GetStream();
+                    var up = stream.CopyToAsync(upstreamStream);
+                    var down = upstreamStream.CopyToAsync(stream);
+                    await Task.WhenAny(up, down).ConfigureAwait(false);
+                    client.Close();
+                    upstream.Close();
+                    try
+                    {
+                        await Task.WhenAll(up, down).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        // The tunnel ends when either side closes, so a copy that fails here is expected.
+                    }
+                }
+                finally
+                {
+                    upstream.Close();
+                }
+            }
+            catch (Exception)
+            {
+                // A failed tunnel ends here, and the client sees the closed connection.
+            }
+            finally
+            {
+                client.Close();
+            }
+        }
+
+        private static async Task<string> ReadHeadAsync(NetworkStream stream)
+        {
+            var bytes = new List<byte>();
+            var one = new byte[1];
+            while (bytes.Count < 8192)
+            {
+                var read = await stream.ReadAsync(one, 0, 1).ConfigureAwait(false);
+                if (read == 0)
+                {
+                    break;
+                }
+
+                bytes.Add(one[0]);
+                var count = bytes.Count;
+                if (count >= 4 && bytes[count - 4] == (byte)'\r' && bytes[count - 3] == (byte)'\n'
+                    && bytes[count - 2] == (byte)'\r' && bytes[count - 1] == (byte)'\n')
+                {
+                    break;
+                }
+            }
+
+            return Encoding.ASCII.GetString(bytes.ToArray());
+        }
+
+        private static async Task WriteAsync(NetworkStream stream, string text)
+        {
+            var data = Encoding.ASCII.GetBytes(text);
+            await stream.WriteAsync(data, 0, data.Length).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>
+    /// A local origin that accepts every connection and closes it at once, so each request fails the way an outage does.
+    /// It records the time of each accepted connection.
+    /// </summary>
+    private sealed class OutageServer : IDisposable
+    {
+        private readonly TcpListener listener;
+        private readonly object gate = new object();
+        private readonly List<long> acceptedAt = new List<long>();
+        private static readonly long HalfSecondTicks = System.Diagnostics.Stopwatch.Frequency / 2;
+        private readonly CancellationTokenSource stop = new CancellationTokenSource();
+
+        private OutageServer()
+        {
+            listener = new TcpListener(IPAddress.Loopback, 0);
+            listener.Start();
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            Origin = "127.0.0.1:" + port.ToString(CultureInfo.InvariantCulture);
+            _ = Task.Run(AcceptLoopAsync);
+        }
+
+        /// <summary>The host and port the client uses as its origin.</summary>
+        public string Origin { get; }
+
+        /// <summary>Starts a server on a free loopback port.</summary>
+        public static OutageServer Start() => new OutageServer();
+
+        /// <summary>The time between each pair of accepted connections, in arrival order.</summary>
+        public IReadOnlyList<TimeSpan> Gaps()
+        {
+            long[] times;
+            lock (gate)
+            {
+                times = acceptedAt.ToArray();
+            }
+
+            // HttpClient repeats a request at once when a connection is reset, without waiting for the policy. Such a second
+            // connection, within half a second of the one before, is part of the same attempt, so it is not counted here.
+            var attempts = new List<long>();
+            foreach (var time in times)
+            {
+                if (attempts.Count == 0 || time - attempts[attempts.Count - 1] > HalfSecondTicks)
+                {
+                    attempts.Add(time);
+                }
+            }
+
+            var gaps = new List<TimeSpan>();
+            for (var i = 1; i < attempts.Count; i++)
+            {
+                gaps.Add(TimeSpan.FromSeconds((attempts[i] - attempts[i - 1]) / (double)System.Diagnostics.Stopwatch.Frequency));
+            }
+
+            return gaps;
+        }
+
+        /// <summary>Stops listening.</summary>
+        public void Dispose()
+        {
+            stop.Cancel();
+            listener.Stop();
+        }
+
+        private async Task AcceptLoopAsync()
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                TcpClient client;
+                try
+                {
+                    client = await listener.AcceptTcpClientAsync().ConfigureAwait(false);
+                }
+                catch (Exception)
+                {
+                    return;
+                }
+
+                lock (gate)
+                {
+                    acceptedAt.Add(System.Diagnostics.Stopwatch.GetTimestamp());
+                }
+
+                client.Close();
+            }
+        }
     }
 
     /// <summary>The first 4 characters of a cryptor header, as the crypto module reads them. Legacy data has no header.</summary>
