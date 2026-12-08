@@ -24,6 +24,27 @@ public static class DocsClients
         return Build(role, userId, withSecret: false, configure);
     }
 
+    /// <summary>
+    /// A tracked client with the given publish and subscribe keys, no secret key, and a recorder. For a keyset that a sample
+    /// uses itself, such as the public demo keyset. Never pass a secret key here.
+    /// </summary>
+    /// <param name="publishKey">The publish key of the client.</param>
+    /// <param name="subscribeKey">The subscribe key of the client.</param>
+    /// <param name="userId">The user id of the client.</param>
+    public static Pubnub RecordingWithKeys(string publishKey, string subscribeKey, string userId)
+    {
+        var config = new PNConfiguration(new UserId(userId))
+        {
+            PublishKey = publishKey,
+            SubscribeKey = subscribeKey,
+            Secure = true,
+        };
+        var recorder = new RecordingHttpClientService(config);
+        var pubnub = new Pubnub(config, recorder);
+        recorders.Add(pubnub, recorder);
+        return Track(pubnub);
+    }
+
     /// <summary>A tracked client with the role's secret key, for server-side calls. Throws when the role has no secret.</summary>
     public static Pubnub Server(Role role, string userId = "docs-snippets-server")
     {

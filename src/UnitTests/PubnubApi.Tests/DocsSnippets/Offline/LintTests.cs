@@ -126,6 +126,89 @@ public class LintTests
     }
 
     [Test]
+    public void NameRuleIgnoresCaseOnly()
+    {
+        var root = NewTempRoot();
+        try
+        {
+            var dir = Path.Combine(SnippetScan.ProjectDir(root), "Live", "Lint");
+            Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "W1CaseOnly.cs"), Fixture(W1CaseOnly));
+            File.WriteAllText(Path.Combine(dir, "W1RealMismatch.cs"), Fixture(W1RealMismatch));
+            WriteResources(root);
+
+            var report = LintMarkers.Run(root);
+            var w1 = report.Warnings.Where(finding => finding.Rule == "W1").ToList();
+            Assert.That(
+                w1.Any(finding => finding.Path.EndsWith("/Live/Lint/W1CaseOnly.cs", StringComparison.Ordinal)),
+                Is.False,
+                "W1 reported AddDataSyncListener for add_datasync_listener, which differs only in case");
+            var line = AnchorLine(Fixture(W1RealMismatch), "// snippet.add_datasync_listener", 1);
+            Assert.That(
+                w1.Any(finding => finding.Path.EndsWith("/Live/Lint/W1RealMismatch.cs", StringComparison.Ordinal)
+                    && finding.Line == line),
+                Is.True,
+                $"W1 did not report AddOtherListener at line {line}");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
+    public void ListedRegionNeedsNoLintComment()
+    {
+        var root = NewTempRoot();
+        try
+        {
+            var dir = Path.Combine(SnippetScan.ProjectDir(root), "Live", "Lint");
+            Directory.CreateDirectory(dir);
+            var listedFile = "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Lint/ExceptionFixture.cs";
+            var wholeFile = "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/Lint/WholeFileFixture.cs";
+            File.WriteAllText(Path.Combine(dir, "ExceptionFixture.cs"), Fixture(ExceptionMembers));
+            File.WriteAllText(Path.Combine(dir, "WholeFileFixture.cs"), Fixture(WholeFileMembers));
+            File.WriteAllText(Path.Combine(SnippetScan.ProjectDir(root), "snippet-exceptions.json"), $$"""
+                {
+                  "exceptions": [
+                    { "path": "{{listedFile}}", "ids": ["listed_region"], "reason": "self-test" },
+                    { "path": "{{wholeFile}}", "ids": [], "reason": "self-test" }
+                  ]
+                }
+                """);
+            WriteResources(root);
+
+            var report = LintMarkers.Run(root);
+            var h1 = report.Errors.Where(finding => finding.Rule == "H1").ToList();
+            var unlistedLine = AnchorLine(Fixture(ExceptionMembers), "// snippet.unlisted_region", 1);
+            Assert.That(
+                h1.Any(finding => finding.Path.EndsWith("/Live/Lint/ExceptionFixture.cs", StringComparison.Ordinal)
+                    && finding.Line == unlistedLine),
+                Is.True,
+                $"H1 did not report the unlisted region at line {unlistedLine}");
+            Assert.That(
+                h1.Any(finding => finding.Path.EndsWith("/Live/Lint/ExceptionFixture.cs", StringComparison.Ordinal)
+                    && finding.Line == AnchorLine(Fixture(ExceptionMembers), "// snippet.listed_region", 1)),
+                Is.False,
+                "H1 reported the listed region, which needs no lint comment");
+            Assert.That(
+                h1.Any(finding => finding.Path.EndsWith("/Live/Lint/WholeFileFixture.cs", StringComparison.Ordinal)),
+                Is.False,
+                "H1 reported a region of a file that is listed with an empty ids list");
+
+            var scan = SnippetScan.Scan(root);
+            Assert.That(scan.Regions.Single(item => item.Id == "listed_region").Mode, Is.EqualTo("exception"),
+                "the listed region did not get mode exception");
+            Assert.That(scan.Regions.Single(item => item.Id == "whole_file_region").Mode, Is.EqualTo("exception"),
+                "the region of the whole-file exception did not get mode exception");
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Test]
     public void BraceTrackerKeepsScopesRight()
     {
         var root = NewTempRoot();
@@ -473,6 +556,49 @@ public class LintTests
             var a = 1;
             // snippet.end
             Assertions.NoError(a, "after");
+        }
+        """;
+
+    private const string W1CaseOnly = """
+        [Test]
+        public async Task AddDataSyncListener()
+        {
+            // snippet.add_datasync_listener
+            var a = 1;
+            // snippet.end
+            Assertions.NoError(a, "after");
+        }
+        """;
+
+    private const string W1RealMismatch = """
+        [Test]
+        public async Task AddOtherListener()
+        {
+            // snippet.add_datasync_listener
+            var a = 1;
+            // snippet.end
+            Assertions.NoError(a, "after");
+        }
+        """;
+
+    private const string ExceptionMembers = """
+        // snippet.listed_region
+        public int Listed = 1;
+        // snippet.end
+
+        // snippet.unlisted_region
+        public int Unlisted = 2;
+        // snippet.end
+        """;
+
+    private const string WholeFileMembers = """
+        // snippet.whole_file_region
+        public int Whole = 3;
+        // snippet.end
+
+        [Test]
+        public void NoRegion()
+        {
         }
         """;
 

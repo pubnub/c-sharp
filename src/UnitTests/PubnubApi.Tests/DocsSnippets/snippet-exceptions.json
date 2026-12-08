@@ -1,3 +1,14 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/AccessManager/AccessManagerDocsTests.cs",
+      "ids": ["parse_token_result"],
+      "reason": "JSON return example on the Returns section, not code"
+    },
+    {
+      "path": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/GettingStarted/GettingStartedSample.cs",
+      "ids": [],
+      "reason": "Whole-file getting started sample, a byte-identical copy of the published file. Its regions sit in Main and the helper methods, which no lint comment can name, and the publish catch has no wait in its method. GettingStartedDocsTests runs Main in process (rule H5)."
+    }
+  ]
 }

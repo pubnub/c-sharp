@@ -143,7 +143,8 @@ public static class Manifest
         return File.Exists(path) ? GroupsCheck.ReadGroups(File.ReadAllText(path)) : Array.Empty<GroupDef>();
     }
 
-    private static IReadOnlyList<SnippetException> ReadExceptionsOrEmpty(string projectDir)
+    /// <summary>The entries of snippet-exceptions.json in the project folder, or none when the file does not exist.</summary>
+    internal static IReadOnlyList<SnippetException> ReadExceptionsOrEmpty(string projectDir)
     {
         var path = Path.Combine(projectDir, ExceptionsFile);
         return File.Exists(path)
@@ -151,7 +152,8 @@ public static class Manifest
             : Array.Empty<SnippetException>();
     }
 
-    private static bool IsException(IReadOnlyList<SnippetException> exceptions, string path, string id) =>
+    /// <summary>True when the region id is listed for its file, or the whole file is listed with an empty ids list.</summary>
+    internal static bool IsException(IReadOnlyList<SnippetException> exceptions, string path, string id) =>
         exceptions.Any(entry => entry.Path == path && (entry.Ids.Count == 0 || entry.Ids.Contains(id)));
 
     private static bool IsWholeFileException(IReadOnlyList<SnippetException> exceptions, string path) =>

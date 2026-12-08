@@ -257,9 +257,10 @@ public static class SnippetScan
         var paths = Directory.EnumerateFiles(liveDir, "*.cs", SearchOption.AllDirectories)
             .OrderBy(path => RepoPathOf(repoRoot, path), StringComparer.Ordinal)
             .ToList();
+        var exceptions = Manifest.ReadExceptionsOrEmpty(ProjectDir(repoRoot));
         foreach (var path in paths)
         {
-            var file = ScanFile(repoRoot, path);
+            var file = ScanFile(repoRoot, path, exceptions);
             result.Files.Add(file);
             result.Findings.AddRange(file.Findings);
             result.Regions.AddRange(file.Regions);
@@ -325,14 +326,14 @@ public static class SnippetScan
         public List<int> Hidden { get; } = new();
     }
 
-    private static ScannedFile ScanFile(string repoRoot, string fullPath)
+    private static ScannedFile ScanFile(string repoRoot, string fullPath, IReadOnlyList<SnippetException> exceptions)
     {
         var text = File.ReadAllText(fullPath).Replace("\r\n", "\n");
         var lex = CodeLexer.Run(text);
         var file = new ScannedFile(RepoPathOf(repoRoot, fullPath), lex.Lines, lex.Code);
         var raws = ParseMarkers(file, lex);
         BuildStructure(file, raws);
-        BuildRegions(file, raws);
+        BuildRegions(file, raws, exceptions);
         return file;
     }
 
@@ -651,7 +652,7 @@ public static class SnippetScan
 
     private static string Qualify(string ns, string name) => ns.Length == 0 ? name : $"{ns}.{name}";
 
-    private static void BuildRegions(ScannedFile file, IReadOnlyList<RawRegion> raws)
+    private static void BuildRegions(ScannedFile file, IReadOnlyList<RawRegion> raws, IReadOnlyList<SnippetException> exceptions)
     {
         foreach (var raw in raws)
         {
@@ -687,7 +688,7 @@ public static class SnippetScan
                 region.TypeScope = type;
             }
 
-            ResolveMode(file, region);
+            ResolveMode(file, region, exceptions);
             var hidden = new HashSet<int>(raw.Hidden);
             for (var line = raw.Start + 1; line < raw.End; line++)
             {
@@ -701,7 +702,7 @@ public static class SnippetScan
         }
     }
 
-    private static void ResolveMode(ScannedFile file, SnippetRegion region)
+    private static void ResolveMode(ScannedFile file, SnippetRegion region, IReadOnlyList<SnippetException> exceptions)
     {
         if (region.Context == RegionContext.Method)
         {
@@ -709,6 +710,12 @@ public static class SnippetScan
             {
                 region.Mode = "live";
                 region.TestMethod = region.Method;
+            }
+            else if (Manifest.IsException(exceptions, file.RepoPath, region.Id))
+            {
+                // A region of a whole-file sample sits in the sample's own method. The exception list names it, and a test
+                // that names the sample's class runs it (rule H5).
+                region.Mode = "exception";
             }
             else
             {
@@ -750,6 +757,13 @@ public static class SnippetScan
         {
             region.Mode = "compile-only";
             region.LintNote = compileOnly.Groups[1].Value.Trim();
+            return;
+        }
+
+        // A region listed in snippet-exceptions.json needs no lint comment. Its mode is exception, so no test runs it.
+        if (Manifest.IsException(exceptions, file.RepoPath, region.Id))
+        {
+            region.Mode = "exception";
             return;
         }
 

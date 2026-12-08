@@ -15,7 +15,7 @@ public sealed record LintReport(IReadOnlyList<LintFinding> Errors, IReadOnlyList
 /// M1 to M4 and M8 and H1 come from the scan. M5 empty region, M6 test-only code in the visible text,
 /// M7 catch needs a WaitFor after the end marker, H2 an assertion after the end marker, H3 no return at the
 /// region depth, H4 no skips, H5 whole-file samples named by a test, H6 no region inside Retry or Wait calls,
-/// W1 the test method name matches its first region (warning), R1 a literal resource name in a region is listed in
+/// W1 the test method name matches its first region, ignoring case (warning), R1 a literal resource name in a region is listed in
 /// Support/Resources.cs.
 /// </summary>
 public static class LintMarkers
@@ -105,7 +105,10 @@ public static class LintMarkers
         }
 
         var assertions = AssertionCode(region);
-        if (visible.Any(line => CatchWord.IsMatch(file.Code[line]))
+        // An exception region of a whole-file sample is run by the test that names its class, which asserts its effects,
+        // so the wait rule does not apply to it.
+        if (region.Mode != "exception"
+            && visible.Any(line => CatchWord.IsMatch(file.Code[line]))
             && !assertions.Any(code => code.Contains(".WaitFor(", StringComparison.Ordinal)))
         {
             Add("M7", "error", region.StartLine,
@@ -268,7 +271,7 @@ public static class LintMarkers
                 }
 
                 var expected = SnippetScan.PascalCase(first.Id);
-                if (method.Name != expected)
+                if (!string.Equals(method.Name, expected, StringComparison.OrdinalIgnoreCase))
                 {
                     findings.Add(new LintFinding("W1", "warning", file.RepoPath, first.StartLine + 1,
                         $"the test method {method.Name} should be named {expected}, the PascalCase of {first.Id}"));

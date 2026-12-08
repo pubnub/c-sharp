@@ -68,6 +68,8 @@ redacted state the test saw.
   or for a non-idempotent create. Creates with a run-unique id go through `CreateWithRunUniqueId`.
 - `Unique`: 14 character run-unique suffixes for channels, users and other objects a test creates.
 - `Assertions`: shared checks for statuses, timetokens, recorded requests and console error lines.
+- `DebugOutputListener`: collects the lines the SDK writes through `System.Diagnostics.Trace`, which `ConsoleCapture` cannot
+  see. `Attach` starts it and `Dispose` removes it. The lines are the SDK's log wording, so pin only what a test needs.
 
 ## Rules
 
@@ -89,15 +91,17 @@ nothing more.
 - M4: an id appears once in each file.
 - M5: a region has at least one visible line that is not blank.
 - M6: the visible text holds no test-only code (`Assert.`, `Wait.`, `DocsClients`, `WaitFor(` and similar).
-- M7: a region with a `catch` has a `.WaitFor(` call after its end marker in the same method.
+- M7: a region with a `catch` has a `.WaitFor(` call after its end marker in the same method. Exception regions are exempt (see below).
 - M8: a hidden block holds 1 to 3 lines.
-- H1: a region is in a `[Test]` method, or it is the `using` region, or a lint comment follows it (see below).
+- H1: a region is in a `[Test]` method, or it is the `using` region, or a lint comment follows it, or its id is listed in
+  `snippet-exceptions.json` for its file (see below).
 - H2: a live region has an assertion after its end marker in the same method.
 - H3: no `return` sits at the depth of a region's start, so no return skips the assertions.
 - H4: no `[Ignore`, `[Explicit`, `Assert.Ignore`, `Assert.Inconclusive`, `Assume.That` or `Assert.Pass` under this folder.
 - H5: a whole-file sample (a file with markers and no test method) is named by the class of some test method.
 - H6: no region sits inside an open `Retry.` or `Wait.Eventually` or `Wait.Settled` call.
 - W1 (warning): a test method is named the PascalCase of the first region it holds, so `publish_basic_usage` gives `PublishBasicUsage`.
+  The comparison ignores case, so `add_datasync_listener` matches `AddDataSyncListener`.
 - R1: a string literal that is an argument of `.Channel(`, `.Channels(`, `.ChannelGroup(`, `.ChannelGroups(`, `.Uuid(`, `.Uuids(`,
   `.PushToken(`, `.DeviceId(`, `.Id(`, or of the entity factories `Channel(`, `ChannelGroup(`, `ChannelMetadata(` and
   `UserMetadata(`, in the visible text of a region, must be written in `Support/Resources.cs`.
@@ -108,6 +112,12 @@ nothing more.
   `[Test]` method in the same file that runs it. H2 then looks at that method's body.
 - `// lint: compile-only <reason>` right after `// snippet.end` marks a region that is compiled but not run. The reason
   is required.
+- A region listed in `snippet-exceptions.json` needs no lint comment. Its file is the `path` of the entry, its id is in
+  `ids`, and an empty `ids` list covers the whole file. Its mode in `coverage.json` is `exception`. Use the list only for
+  text that is published but is not code, such as a JSON example in a `#if false` block.
+  The one other use is a whole-file sample (a byte-identical copy of a published file, with no test method of its own).
+  Its regions sit in the sample's own methods, so the list also covers them under rule H1, and rule M7 does not apply to
+  them, because the test that names the sample's class (rule H5) runs them. The `getting-started` sample is the case.
 
 ### Self-test
 

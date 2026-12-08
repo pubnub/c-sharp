@@ -515,13 +515,29 @@ public static class Janitor
                 return result;
             }
 
-            if (result.Status.StatusCode != 404)
+            if (!IsGone(result.Status))
             {
                 var information = result.Status.ErrorData?.Information ?? string.Empty;
                 Failed(label, $"{result.Status.Category} status {result.Status.StatusCode} {information}");
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// True when the object is already gone: a 404, or the DataSync "Entity not found" answer, which arrives as
+        /// HTTP 500 with the error code DS-0100.
+        /// </summary>
+        private static bool IsGone(PNStatus status)
+        {
+            if (status.StatusCode == 404)
+            {
+                return true;
+            }
+
+            var information = status.ErrorData?.Information ?? string.Empty;
+            return information.Contains("DS-0100", StringComparison.Ordinal)
+                && information.Contains("not found", StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Runs a step that is not one PNResult call. A thrown exception is a failure.</summary>
