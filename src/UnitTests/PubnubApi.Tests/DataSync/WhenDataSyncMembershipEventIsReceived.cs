@@ -335,6 +335,58 @@ namespace PubnubApi.Tests.DataSync
             Assert.That(dataSyncEvent.Channel, Is.EqualTo(created.UserId));
             Assert.That(dataSyncEvent.Id, Is.EqualTo(created.Id));
             Assert.That(dataSyncEvent.DeletedAt, Is.Not.Null.And.Not.Empty);
+            // ChannelId maps to entityAId, UserId maps to entityBId, as in create events.
+            Assert.That(dataSyncEvent.EntityAId, Is.EqualTo(created.ChannelId));
+            Assert.That(dataSyncEvent.EntityBId, Is.EqualTo(created.UserId));
+            Assert.That(dataSyncEvent.RelationshipData, Is.Null);
+        }
+
+        [Test]
+        public async Task ThenDeletingOneOfChannelMembershipsShouldIdentifyRemovedUser()
+        {
+            var channel = await CreateTestChannel();
+            var user1 = await CreateTestUser();
+            var user2 = await CreateTestUser();
+
+            var membershipIds = new Dictionary<string, string>();
+            foreach (var user in new[] { user1, user2 })
+            {
+                var response = await pubnub.DataSync.CreateMembership(new CreateMembershipParameters
+                {
+                    ChannelId = channel.Id,
+                    UserId = user.Id,
+                    MembershipClassVersion = TestRelationshipClassVersion,
+                    Status = "active",
+                    Payload = new Dictionary<string, object> { { "role", "member" } }
+                });
+                Assert.That(response.Status.Error, Is.False,
+                    $"CreateMembership failed: {response.Status.ErrorData?.Information}");
+                createdMembershipIds.Add(response.Result.Id);
+                membershipIds[user.Id] = response.Result.Id;
+            }
+
+            var removedMembershipId = membershipIds[user1.Id];
+            var dataSyncEvent = await CaptureEventAsync(
+                channel.Id,
+                e => string.Equals(e.Event, "delete", StringComparison.OrdinalIgnoreCase)
+                     && e.Id == removedMembershipId,
+                async () =>
+                {
+                    var response = await pubnub.DataSync.DeleteMembership(new DeleteMembershipParameters
+                    {
+                        Id = removedMembershipId
+                    });
+                    Assert.That(response.Status.Error, Is.False,
+                        $"DeleteMembership failed: {response.Status.ErrorData?.Information}");
+                    createdMembershipIds.Remove(removedMembershipId);
+                });
+
+            Assert.That(dataSyncEvent.Type, Is.EqualTo("membership").IgnoreCase);
+            Assert.That(dataSyncEvent.Channel, Is.EqualTo(channel.Id));
+            Assert.That(dataSyncEvent.Id, Is.EqualTo(removedMembershipId));
+            Assert.That(dataSyncEvent.EntityAId, Is.EqualTo(channel.Id));
+            Assert.That(dataSyncEvent.EntityBId, Is.EqualTo(user1.Id));
+            Assert.That(dataSyncEvent.EntityBId, Is.Not.EqualTo(user2.Id));
         }
     }
 }
