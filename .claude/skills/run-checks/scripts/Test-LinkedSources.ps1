@@ -72,8 +72,9 @@ foreach ($project in $libraryProjects) {
 }
 
 # PubnubApiPCL.Tests has its own copies of these.
+# DocsSnippets is its own net8.0 project, see DocsSnippets/README.md.
 $testFilesNotShared = @('Properties\AssemblyInfo.cs', 'Resource.Designer.cs')
-$testSources = @(Get-SourceFiles 'src/UnitTests/PubnubApi.Tests' | Where-Object { $testFilesNotShared -notcontains $_ })
+$testSources = @(Get-SourceFiles 'src/UnitTests/PubnubApi.Tests' | Where-Object { $testFilesNotShared -notcontains $_ -and $_ -notlike 'DocsSnippets\*' })
 $testResult = Compare-Links 'src/UnitTests/PubnubApiPCL.Tests/PubnubApiPCL.Tests.csproj' $testSources '..\PubnubApi.Tests\'
 Write-Host "src/UnitTests/PubnubApi.Tests: $($testSources.Count) source files"
 if ($testResult.Stale.Count -gt 0) {

@@ -1,15 +1,16 @@
 ---
-description: Documentation snippets in src/PubnubApi.Snippets and the legacy example apps
-globs: src/PubnubApi.Snippets/**/*.cs, src/Examples/**/*.cs
+description: Docs samples in src/UnitTests/PubnubApi.Tests/DocsSnippets (live tests) and the legacy example apps
+globs: src/UnitTests/PubnubApi.Tests/DocsSnippets/**/*.cs, src/Examples/**/*.cs
 alwaysApply: false
 ---
 
-# Snippets
+# Docs samples
 
-- **Purpose:** `src/PubnubApi.Snippets` (`net8.0`, references `PubnubApi`) holds the code shown in the public docs, one file per feature (for example `Publish/PublishSubscribeSample.cs` and `DataSync/DataSyncSample.cs`).
-- **Markers:** code between `// snippet.<name>` and `// snippet.end` is extracted by name, so don't rename existing markers.
-- **Compilation:** CI builds the project (`dotnet build src/PubnubApi.Snippets/PubnubApi.Snippets.csproj`) but never runs it. It must still compile after every public API change, so update the snippets when you change or add public APIs.
-- **Content:**
-  - Use `"demo"` or placeholder keys, never real ones, and always set a `UserId`.
-  - Show idiomatic customer code. `ConfigureAwait(false)` is a library-only rule and isn't needed here.
+- **Purpose:** the code shown in the public C# docs lives in `src/UnitTests/PubnubApi.Tests/DocsSnippets/`, its own net8.0 project (`PubnubApi.DocsSnippets.Tests`). `Pubnub.sln` does not include it, so drive it with `docs-snippets.sh`. Each sample is a live test under `Live/<Area>/`, so a sample that breaks fails its test.
+- **Markers:** the text between `// snippet.<id>` and `// snippet.end` is the published sample. The id sits alone on its line and uses only letters, digits, `_` and `-`. The docs embed samples by id, so don't rename or remove existing markers. Changing published text needs approval.
+- **Assertions:** each live region is in a `[Test]` method with an assertion after its end marker. Don't use `[Ignore]`, `[Explicit]` or `Assert.Pass` there.
+- **Groups and manifest:** a new test class goes in exactly one group of `groups.json`. After any marker change, run `docs-snippets.sh manifest` to regenerate `coverage.json`.
+- **Commands:** `build` and `offline` need no keys. The live commands (`run`, `smoke`, `janitor`, `preflight`) read the keys in `.env.local`, so run them only when asked. Don't open or print that file.
+- **Details:** `src/UnitTests/PubnubApi.Tests/DocsSnippets/README.md` has the lint rules, the resource names and the docs equivalence check.
+- **Public API changes:** update the samples in the same change so the project still builds. Run `docs-snippets.sh build`.
 - **`src/Examples`** holds old sample apps (WinForms, UWP, Xamarin, console) that aren't in `Pubnub.sln` or CI. Don't update them unless asked.

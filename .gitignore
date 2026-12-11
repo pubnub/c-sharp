@@ -40,15 +40,6 @@ src/.vs/Pubnub/v15/sqlite3/storage.ide
 /src/Api/PubnubApi/*.user
 /src/Api/PubnubApi/Settings.StyleCop
 
-/src/PubnubApi.Snippets/bin/*
-/src/PubnubApi.Snippets/bin/Debug/*
-/src/PubnubApi.Snippets/obj/Debug/*
-/src/PubnubApi.Snippets/bin/Release/*
-/src/PubnubApi.Snippets/obj/Release/*
-/src/PubnubApi.Snippets/obj/*
-/src/PubnubApi.Snippets/*.user
-/src/PubnubApi.Snippets/Settings.StyleCop
-
 /src/Api/PubnubApiUWP/bin/*
 /src/Api/PubnubApiUWP/bin/Debug/*
 /src/Api/PubnubApiUWP/obj/Debug/*
@@ -74,6 +65,9 @@ src/.vs/Pubnub/v15/sqlite3/storage.ide
 /src/UnitTests/PubnubApi.Tests/*.user
 /src/UnitTests/PubnubApi.Tests/obj/*
 /src/UnitTests/PubnubApi.Tests/TestResults/*
+/src/UnitTests/PubnubApi.Tests/DocsSnippets/bin/*
+/src/UnitTests/PubnubApi.Tests/DocsSnippets/obj/*
+/src/UnitTests/PubnubApi.Tests/DocsSnippets/TestResults/*
 
 /src/UnitTests/PubnubApiPCL.Tests/bin/Debug/*
 /src/UnitTests/PubnubApiPCL.Tests/obj/Debug/*
@@ -194,3 +188,6 @@ CLAUDE.local.md
 .github/.release
 
 .idea
+
+## Local keys of the docs snippet tests
+.env.local

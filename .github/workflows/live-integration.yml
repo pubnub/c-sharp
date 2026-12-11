@@ -1,0 +1,200 @@
+name: Live tests
+
+# Live docs snippet tests of the C# SDK docs (src/UnitTests/PubnubApi.Tests/DocsSnippets/): every code sample that the
+# public C# SDK docs embed from this repository, run against the real PubNub service.
+# Runs on non-draft pull requests into master from this repository, and on demand. No scheduled runs. Draft pull
+# requests and pull requests from forks run no live job (no secrets for fork code). Not a required check.
+#
+# One live job per API group. The groups and their test classes are in groups.json next to the README of that folder.
+# The offline job turns that file into the job matrix, so a new group needs no change here except the `group` input
+# options below (the offline tests check that they match). The matrix runs one group at a time (max-parallel: 1, the
+# keysets are shared by the groups) and does not stop at a failed group (fail-fast: false), so every group reports its
+# own result and the run is red when any group failed. Each group runs the janitor before and after its tests, and the
+# workflow runs it again after a failure or a cancel, so each group can be re-run alone.
+#
+# Secrets: the live jobs take the docs keys only from the repository secrets (SDK_DOCS_CSHARP_* names), passed as
+# environment variables to the steps that need them. They never come from a file: LIVE_ENV_FILE is /dev/null, so an env
+# file left in a checkout is not read. The repository is public, but only PubNub people have push access. Push access
+# is the trust boundary: a pull request from a branch of this repository runs its own code with these secrets, so it is
+# only as trusted as its author.
+
+on:
+  # Every pull request into master, whatever files it changes, so SDK changes are tested too. A new push to the pull
+  # request starts a new run. Marking a draft as ready for review also starts a run.
+  pull_request:
+    branches:
+      - master
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      group:
+        description: 'Run only this group (groups.json of the docs snippet tests). "all" runs every group, one after another.'
+        required: false
+        default: 'all'
+        type: choice
+        # Must list 'all' and then every group name of groups.json, in file order (checked by the offline tests,
+        # the groups check).
+        options:
+          - all
+          - messaging
+          - getting-started
+          - access-manager
+          - app-context
+          - datasync
+      filter:
+        description: 'Run only the tests that match this dotnet test --filter expression, inside the selected groups. Empty runs everything.'
+        required: false
+        default: ''
+        type: string
+
+# One live run at a time for the whole workflow: the docs snippet tests use fixed resource names on shared keysets, so
+# the jobs of two runs must never interleave. This group never cancels in progress, because that would also cancel the
+# run of another pull request. A new push to a pull request cancels the older live runs of the same pull request through
+# cancel-superseded-live-runs.yml (a run that waits for this group cannot cancel itself). Runs that get no live jobs
+# (draft or fork pull requests) take one group per pull request and cancel their own older run.
+concurrency:
+  group: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository)) && format('csharp-live-tests-no-live-{0}', github.ref) || 'csharp-docs-snippets-live' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (github.event.pull_request.draft || github.event.pull_request.head.repo.full_name != github.repository) }}
+
+defaults:
+  run:
+    shell: bash
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    name: Offline checks (build, lint, plan)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    runs-on:
+      group: organization/Default
+    timeout-minutes: 30
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install .NET SDK 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # The offline job reads groups.json with python3, and the live job reads it for `run <group>`.
+      - name: Install Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # No keys: the offline tests (extractor, lint, manifest, groups, equivalence) need no network.
+      - name: Build the docs snippet tests
+        run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build
+      - name: Run the offline tests
+        env:
+          # Without this a golden text with no new location is only counted. Strict mode fails on it.
+          LIVE_EQUIVALENCE_STRICT: "1"
+        run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline
+      - name: Plan the group jobs
+        id: plan
+        env:
+          # Empty on pull requests: every group. Reaches the script only through the environment.
+          GROUP: ${{ inputs.group }}
+        run: |
+          matrix="$(python3 -I -c '
+          import json, os, sys
+          names = [g["name"] for g in json.load(open(sys.argv[1], encoding="utf-8"))["groups"]]
+          selected = os.environ.get("GROUP") or "all"
+          if selected != "all" and selected not in names:
+              sys.exit("unknown group " + selected)
+          print(json.dumps({"group": names if selected == "all" else [selected]}))
+          ' src/UnitTests/PubnubApi.Tests/DocsSnippets/groups.json)"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "$matrix"
+
+  live:
+    name: ${{ matrix.group }}
+    env:
+      # Never read an env file: the keys come only from the repository secrets of the steps below.
+      LIVE_ENV_FILE: /dev/null
+    needs: [offline]
+    # Pull requests: only non-draft ones from a branch of this repository (never a fork: no secrets for fork code).
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on:
+      group: organization/Default
+    timeout-minutes: 60
+    strategy:
+      # One group at a time (the keysets are shared by the groups), and every group runs even after a failed one.
+      max-parallel: 1
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.offline.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install .NET SDK 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # The offline job reads groups.json with python3, and the live job reads it for `run <group>`.
+      - name: Install Python 3
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # No secrets on this step or on the job, so the build never sees them.
+      - name: Build the docs snippet tests
+        id: build
+        run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build
+      # CI gets no Admin API key: the keysets are set up by hand, so the preflight skips the keyset
+      # settings read and runs only its live probes (publish, history, delete, presence, mobile push, DataSync events).
+      - name: Preflight (live probes)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          CSHARP_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PUBLISH_KEY }}
+          CSHARP_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_SUBSCRIBE_KEY }}
+          CSHARP_PAM_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_PUBLISH_KEY }}
+          CSHARP_PAM_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SUBSCRIBE_KEY }}
+          CSHARP_PAM_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SECRET_KEY }}
+          CSHARP_DS_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_PUBLISH_KEY }}
+          CSHARP_DS_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SUBSCRIBE_KEY }}
+          CSHARP_DS_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SECRET_KEY }}
+        run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh preflight
+      # Runs even when the preflight failed, so every group reports its samples (the job stays red).
+      - name: Docs samples (${{ matrix.group }})
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          CSHARP_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PUBLISH_KEY }}
+          CSHARP_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_SUBSCRIBE_KEY }}
+          CSHARP_PAM_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_PUBLISH_KEY }}
+          CSHARP_PAM_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SUBSCRIBE_KEY }}
+          CSHARP_PAM_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SECRET_KEY }}
+          CSHARP_DS_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_PUBLISH_KEY }}
+          CSHARP_DS_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SUBSCRIBE_KEY }}
+          CSHARP_DS_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SECRET_KEY }}
+          LIVE_GROUP: ${{ matrix.group }}
+          # Untrusted input: reaches the command only through the environment.
+          FILTER: ${{ inputs.filter }}
+        run: |
+          args=(run "$LIVE_GROUP")
+          if [ -n "$FILTER" ]; then
+            args+=(--filter "$FILTER")
+          fi
+          src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh "${args[@]}"
+      # After a failure or a cancel the test teardown may not have run (killed process): revoke the application
+      # level Access Manager grants and remove the leftovers, so a keyset is never left open. Skipped when the build
+      # itself failed, because the janitor is built from the same project.
+      - name: Revoke grants and clean up
+        if: ${{ (failure() || cancelled()) && steps.build.outcome == 'success' }}
+        env:
+          CSHARP_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PUBLISH_KEY }}
+          CSHARP_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_SUBSCRIBE_KEY }}
+          CSHARP_PAM_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_PUBLISH_KEY }}
+          CSHARP_PAM_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SUBSCRIBE_KEY }}
+          CSHARP_PAM_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_PAM_SECRET_KEY }}
+          CSHARP_DS_PUBLISH_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_PUBLISH_KEY }}
+          CSHARP_DS_SUBSCRIBE_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SUBSCRIBE_KEY }}
+          CSHARP_DS_SECRET_KEY: ${{ secrets.SDK_DOCS_CSHARP_DS_SECRET_KEY }}
+        run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh janitor
+
+  # No failure alerts (Slack or similar): the run logs in GitHub are the only signal. No artifact upload: the script
+  # prints the test output and keeps no result files.

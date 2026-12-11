@@ -1,0 +1,141 @@
+{
+  "source": {
+    "docsCommit": "cad06133d257a8d5e110ef1a61af2fa07ada80d8",
+    "file": "src/helper/codeSnippetFetcher.ts",
+    "lines": "180-189",
+    "function": "resolveSnippet"
+  },
+  "cases": [
+    {
+      "name": "source|getting-started whole file with the tag 170 remove list",
+      "text": "// snippet.using\nusing System;\nusing System.Collections.Generic;\nusing System.Diagnostics;\nusing System.Threading.Tasks;\nusing PubnubApi;\n// snippet.end\n\nnamespace PubNubGetStarted\n{\n    public class Program\n    {\n        private static Pubnub pubnub;\n\n        \n        public static async Task Main(string[] args)\n        {   \n            // snippet.initialize_pubnub\n            // Configure PubNub\n            PNConfiguration pnConfiguration = new PNConfiguration(new UserId(\"myUniqueUserId\")) \n            {\n                SubscribeKey = \"demo\", // Use your own keys in production\n                PublishKey = \"demo\",   // Use your own keys in production\n                Secure = true\n            };\n\n            // Initialize PubNub\n            pubnub = new Pubnub(pnConfiguration);\n\n            Console.WriteLine(\"PubNub Initialized!\");\n\n            // snippet.end\n\n            // Add listeners\n            SetupListeners();\n\n            // Subscribe to channel\n            SubscribeToChannel(\"my_channel\");\n\n            // Publish a test message\n            var message = new Dictionary<string, object> { { \"text\", \"Hello from C# Console!\" } };\n            await PublishMessageAsync(\"my_channel\", message);\n\n            // The application will continue to run and receive messages \n            // until the user presses a key to exit\n            Console.WriteLine(\"\\nPress any key to exit...\");\n            Console.ReadKey();\n\n            // Cleanup before exiting\n            pubnub.UnsubscribeAll<string>();\n            pubnub.Destroy();\n            Console.WriteLine(\"PubNub Destroyed.\");\n        }\n\n        // snippet.setup_event_listeners\n        // Set up listeners for messages, presence, and status events\n        static void SetupListeners() \n        {\n            var listener = new SubscribeCallbackExt(\n                // Handle Message Events\n                (pn, messageEvent) =>\n                {\n                    Console.WriteLine($\"Message Received: Channel={messageEvent.Channel}, Message={messageEvent.Message}\");\n\n                    var messageData = messageEvent.Message as Dictionary<string, object>;\n                    if (messageData != null && messageData.ContainsKey(\"text\"))\n                    {\n                        Console.WriteLine($\"Parsed Text: {messageData[\"text\"]}\");\n                    }\n                },\n                // Handle Presence Events (optional)\n                (pn, presenceEvent) =>\n                {\n                    Console.WriteLine($\"Presence Event: Channel={presenceEvent.Channel}, Event={presenceEvent.Event}, UUID={presenceEvent.Uuid}\");\n                },\n                // Handle Status Events\n                (pn, statusEvent) =>\n                {\n                    if (statusEvent.Category == PNStatusCategory.PNConnectedCategory)\n                    {\n                        Console.WriteLine($\"Connected to PubNub on channel(s): {string.Join(\",\", statusEvent.AffectedChannels)}\");\n                    }\n                    else if (statusEvent.Category == PNStatusCategory.PNSubscriptionChangedCategory)\n                    {\n                        Console.WriteLine($\"Subscription changed,Now connected to PubNub on channel(s): {string.Join(\",\", statusEvent.AffectedChannels)}\");\n                    }\n                    else if (statusEvent.Category == PNStatusCategory.PNDisconnectedCategory)\n                    {\n                        Console.WriteLine(\"Disconnected from PubNub.\");\n                    }\n                    else if (statusEvent.Error)\n                    {\n                        Console.WriteLine($\"PubNub Status Error: {statusEvent.ErrorData.Information}\");\n                    }\n                }\n            );\n            pubnub.AddListener(listener);\n            Console.WriteLine(\"PubNub Listeners Set Up.\");\n        }\n        // snippet.end\n\n        // snippet.create_subscription\n        // Subscribe to a channel to receive messages\n        static void SubscribeToChannel(string channelName)\n        {\n            pubnub.Subscribe<string>() // Use object if message type is unknown/mixed\n                .Channels(new string[] { channelName })\n                .WithPresence() // Enable presence events \n                .Execute();\n\n            Console.WriteLine($\"Subscribed to channel: {channelName}\");\n        }\n        // snippet.end\n\n        // snippet.publish_messages\n        // Publish a message to a channel using async/await\n        static async Task PublishMessageAsync(string channelName, Dictionary<string, object> message)\n        {\n            try\n            {\n                var result = await pubnub.Publish()\n                    .Channel(channelName)\n                    .Message(message)\n                    .ExecuteAsync();\n\n                if (!result.Status.Error)\n                {\n                    Console.WriteLine($\"Message Published! Timetoken: {result.Result.Timetoken}\");\n                }\n                else\n                {\n                    Console.WriteLine($\"Publish Error: {result.Status.ErrorData.Information}\");\n                }\n            }\n            catch (Exception ex)\n            {\n                Console.WriteLine($\"Exception during publish: {ex.Message}\");\n            }\n        }\n        // snippet.end\n    }\n\n} ",
+      "remove": [
+        "// snippet.using",
+        "// snippet.complete_example",
+        "// snippet.initialize_pubnub",
+        "// snippet.setup_event_listeners",
+        "// snippet.create_subscription",
+        "// snippet.publish_messages",
+        "// snippet.end"
+      ],
+      "expected": "\nusing System;\nusing System.Collections.Generic;\nusing System.Diagnostics;\nusing System.Threading.Tasks;\nusing PubnubApi;\n\n\nnamespace PubNubGetStarted\n{\n    public class Program\n    {\n        private static Pubnub pubnub;\n\n        \n        public static async Task Main(string[] args)\n        {   \n            \n            // Configure PubNub\n            PNConfiguration pnConfiguration = new PNConfiguration(new UserId(\"myUniqueUserId\")) \n            {\n                SubscribeKey = \"demo\", // Use your own keys in production\n                PublishKey = \"demo\",   // Use your own keys in production\n                Secure = true\n            };\n\n            // Initialize PubNub\n            pubnub = new Pubnub(pnConfiguration);\n\n            Console.WriteLine(\"PubNub Initialized!\");\n\n            \n\n            // Add listeners\n            SetupListeners();\n\n            // Subscribe to channel\n            SubscribeToChannel(\"my_channel\");\n\n            // Publish a test message\n            var message = new Dictionary<string, object> { { \"text\", \"Hello from C# Console!\" } };\n            await PublishMessageAsync(\"my_channel\", message);\n\n            // The application will continue to run and receive messages \n            // until the user presses a key to exit\n            Console.WriteLine(\"\\nPress any key to exit...\");\n            Console.ReadKey();\n\n            // Cleanup before exiting\n            pubnub.UnsubscribeAll<string>();\n            pubnub.Destroy();\n            Console.WriteLine(\"PubNub Destroyed.\");\n        }\n\n        \n        // Set up listeners for messages, presence, and status events\n        static void SetupListeners() \n        {\n            var listener = new SubscribeCallbackExt(\n                // Handle Message Events\n                (pn, messageEvent) =>\n                {\n                    Console.WriteLine($\"Message Received: Channel={messageEvent.Channel}, Message={messageEvent.Message}\");\n\n                    var messageData = messageEvent.Message as Dictionary<string, object>;\n                    if (messageData != null && messageData.ContainsKey(\"text\"))\n                    {\n                        Console.WriteLine($\"Parsed Text: {messageData[\"text\"]}\");\n                    }\n                },\n                // Handle Presence Events (optional)\n                (pn, presenceEvent) =>\n                {\n                    Console.WriteLine($\"Presence Event: Channel={presenceEvent.Channel}, Event={presenceEvent.Event}, UUID={presenceEvent.Uuid}\");\n                },\n                // Handle Status Events\n                (pn, statusEvent) =>\n                {\n                    if (statusEvent.Category == PNStatusCategory.PNConnectedCategory)\n                    {\n                        Console.WriteLine($\"Connected to PubNub on channel(s): {string.Join(\",\", statusEvent.AffectedChannels)}\");\n                    }\n                    else if (statusEvent.Category == PNStatusCategory.PNSubscriptionChangedCategory)\n                    {\n                        Console.WriteLine($\"Subscription changed,Now connected to PubNub on channel(s): {string.Join(\",\", statusEvent.AffectedChannels)}\");\n                    }\n                    else if (statusEvent.Category == PNStatusCategory.PNDisconnectedCategory)\n                    {\n                        Console.WriteLine(\"Disconnected from PubNub.\");\n                    }\n                    else if (statusEvent.Error)\n                    {\n                        Console.WriteLine($\"PubNub Status Error: {statusEvent.ErrorData.Information}\");\n                    }\n                }\n            );\n            pubnub.AddListener(listener);\n            Console.WriteLine(\"PubNub Listeners Set Up.\");\n        }\n        \n\n        \n        // Subscribe to a channel to receive messages\n        static void SubscribeToChannel(string channelName)\n        {\n            pubnub.Subscribe<string>() // Use object if message type is unknown/mixed\n                .Channels(new string[] { channelName })\n                .WithPresence() // Enable presence events \n                .Execute();\n\n            Console.WriteLine($\"Subscribed to channel: {channelName}\");\n        }\n        \n\n        \n        // Publish a message to a channel using async/await\n        static async Task PublishMessageAsync(string channelName, Dictionary<string, object> message)\n        {\n            try\n            {\n                var result = await pubnub.Publish()\n                    .Channel(channelName)\n                    .Message(message)\n                    .ExecuteAsync();\n\n                if (!result.Status.Error)\n                {\n                    Console.WriteLine($\"Message Published! Timetoken: {result.Result.Timetoken}\");\n                }\n                else\n                {\n                    Console.WriteLine($\"Publish Error: {result.Status.ErrorData.Information}\");\n                }\n            }\n            catch (Exception ex)\n            {\n                Console.WriteLine($\"Exception during publish: {ex.Message}\");\n            }\n        }\n        \n    }\n\n} "
+    },
+    {
+      "name": "no pattern matches",
+      "text": "var a = 1;\nvar b = 2;\n",
+      "remove": [
+        "zzz_no_match"
+      ],
+      "expected": "var a = 1;\nvar b = 2;\n"
+    },
+    {
+      "name": "regex with special characters and anchors",
+      "text": "a\n// snippet.end\n// snippet.using\nb\n",
+      "remove": [
+        "\\s*// snippet\\.(using|end)\\s*$"
+      ],
+      "expected": "a\n// snippet.end\n// snippet.using\nb\n"
+    },
+    {
+      "name": "pattern matches part of a line",
+      "text": "    var x = 1; // snippet.using\n    var y = 2;\n",
+      "remove": [
+        "// snippet\\.using"
+      ],
+      "expected": "    var x = 1; \n    var y = 2;\n"
+    },
+    {
+      "name": "CRLF content, marker removed by text",
+      "text": "var x = 1;\r\n// snippet.end\r\nvar y = 2;\r\n",
+      "remove": [
+        "// snippet\\.end"
+      ],
+      "expected": "var x = 1;\r\n\r\nvar y = 2;\r\n"
+    },
+    {
+      "name": "CRLF content, dot does not cross a CR",
+      "text": "var x = 1;\r\nvar y = 2;\r\n",
+      "remove": [
+        "x = .+"
+      ],
+      "expected": "var \r\nvar y = 2;\r\n"
+    },
+    {
+      "name": "marker with leading spaces, anchored at start of text",
+      "text": "    // snippet.using\n    using System;\n",
+      "remove": [
+        "^\\s*// snippet\\.using"
+      ],
+      "expected": "\n    using System;\n"
+    },
+    {
+      "name": "marker with leading spaces, without anchor",
+      "text": "class C\n{\n        // snippet.end\n}\n",
+      "remove": [
+        "// snippet\\.end"
+      ],
+      "expected": "class C\n{\n        \n}\n"
+    },
+    {
+      "name": "several patterns applied in order",
+      "text": "xfoobarx\n",
+      "remove": [
+        "foo",
+        "bar"
+      ],
+      "expected": "xx\n"
+    },
+    {
+      "name": "empty pattern list",
+      "text": "keep me\n",
+      "remove": [],
+      "expected": "keep me\n"
+    },
+    {
+      "name": "one pattern given as a string",
+      "text": "// snippet.end\nkeep\n",
+      "remove": "// snippet\\.end",
+      "expected": "\nkeep\n"
+    },
+    {
+      "name": "word boundary",
+      "text": "foo food foo\n",
+      "remove": [
+        "\\bfoo\\b"
+      ],
+      "expected": " food \n"
+    },
+    {
+      "name": "digit class is ASCII only",
+      "text": "a٣b1\n",
+      "remove": [
+        "\\d+"
+      ],
+      "expected": "a٣b\n"
+    },
+    {
+      "name": "leading byte order mark is whitespace",
+      "text": "﻿var x = 1;\n",
+      "remove": [
+        "^\\s+"
+      ],
+      "expected": "var x = 1;\n"
+    },
+    {
+      "name": "escaped dollar and literal dot",
+      "text": "price $5.00 and $5x00\n",
+      "remove": [
+        "\\$5\\.00"
+      ],
+      "expected": "price  and $5x00\n"
+    },
+    {
+      "name": "dollar matches end of input only, not before a final newline",
+      "text": "a\n// snippet.end\n",
+      "remove": [
+        "// snippet\\.end$"
+      ],
+      "expected": "a\n// snippet.end\n"
+    }
+  ]
+}

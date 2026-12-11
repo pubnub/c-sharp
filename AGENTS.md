@@ -41,7 +41,7 @@ Guidance for AI coding agents working on the PubNub C# SDK, and the single sourc
 
 ```text
 src/
-  Pubnub.sln                       All projects: Api, UnitTests, Snippets
+  Pubnub.sln                       All projects: Api, UnitTests
   Api/PubnubApi/                   The shared source tree; the other library projects link these files
     Pubnub.cs                      Client: one factory method per API call, listeners, Destroy()
     PNConfiguration.cs             Keys, user ID, timeouts, retries, crypto, logging
@@ -58,10 +58,10 @@ src/
   Api/PubnubApiPCL/, PubnubApiUWP/, PubnubApiUnity/   Projects that link ..\PubnubApi\**\*.cs file by file
   UnitTests/
     PubnubApi.Tests/               NUnit tests: mostly live, plus offline event-engine and crypto tests
+      DocsSnippets/                Docs samples as live tests, its own net8.0 project, not in Pubnub.sln. Run it with docs-snippets.sh (see its README.md)
     PubnubApiPCL.Tests/            Links the PubnubApi.Tests files against PubnubPCL; the only unit test project CI runs
     AcceptanceTests/               SpecFlow contract tests against PubNub's mock server (CI only)
     MockServerPubnubApi*/          Legacy local mock server for the disabled stub mode
-  PubnubApi.Snippets/              Documentation snippets (`// snippet.<name>` ... `// snippet.end`), built in CI
   Examples/                        Old sample apps; not in Pubnub.sln and not built in CI
 .github/workflows/                 CI on Windows runners, release automation
 ```
@@ -118,7 +118,8 @@ Run from the repository root. Building needs the .NET 8 SDK or newer, because th
 | Build the main library | `dotnet build src/Api/PubnubApi/PubnubApi.csproj` |
 | Build PubnubPCL (`netstandard2.0` and `net6.0`) | `dotnet build src/Api/PubnubApiPCL/PubnubApiPCL.csproj` |
 | Build the Unity DLL (runs ILRepack) | `dotnet build src/Api/PubnubApiUnity/PubnubApiUnity.csproj -c Release` |
-| Build the snippets, as CI does | `dotnet build src/PubnubApi.Snippets/PubnubApi.Snippets.csproj` |
+| Build the docs snippet tests (no keys) | `src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build` |
+| Offline docs snippet tests (no keys) | `src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline` |
 | One test fixture or test | `dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "FullyQualifiedName~EncryptionTests"` |
 | Unit tests as CI runs them (live keys) | `dotnet test src/UnitTests/PubnubApiPCL.Tests/PubnubApiPCL.Tests.csproj` |
 | New build warnings on changed lines, as CI checks them | `powershell -ExecutionPolicy Bypass -File .github/workflows/build-warnings/Test-NewBuildWarnings.ps1` |
@@ -203,7 +204,7 @@ Area rules in `.cursor/rules/` are markdown with YAML frontmatter. Cursor attach
 | `Security/` and crypto tests | `.cursor/rules/crypto.mdc` |
 | Data Sync code and tests | `.cursor/rules/data-sync.mdc` |
 | `src/UnitTests/` | `.cursor/rules/tests.mdc` |
-| `src/PubnubApi.Snippets/` | `.cursor/rules/snippets.mdc` |
+| `src/UnitTests/PubnubApi.Tests/DocsSnippets/` | `.cursor/rules/snippets.mdc` |
 | `.pubnub.yml`, `CHANGELOG`, `AssemblyInfo.cs`, `.github/workflows/` | `.cursor/rules/release-files.mdc` |
 
 Skills in `.claude/skills/`, loaded by both Claude Code and Cursor:
