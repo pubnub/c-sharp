@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Docs samples
 
-- **Purpose:** the code shown in the public C# docs lives in `src/UnitTests/PubnubApi.Tests/DocsSnippets/`, its own net10.0 project (`PubnubApi.DocsSnippets.Tests`). Each sample is a live test under `Live/<Area>/`, so a sample that breaks fails its test.
+- **Purpose:** the code shown in the public C# docs lives in `src/UnitTests/PubnubApi.Tests/DocsSnippets/`, its own net8.0 project (`PubnubApi.DocsSnippets.Tests`). `Pubnub.sln` does not include it, so drive it with `docs-snippets.sh`. Each sample is a live test under `Live/<Area>/`, so a sample that breaks fails its test.
 - **Markers:** the text between `// snippet.<id>` and `// snippet.end` is the published sample. The id sits alone on its line and uses only letters, digits, `_` and `-`. The docs embed samples by id, so don't rename or remove existing markers. Changing published text needs approval.
 - **Assertions:** each live region is in a `[Test]` method with an assertion after its end marker. Don't use `[Ignore]`, `[Explicit]` or `Assert.Pass` there.
 - **Groups and manifest:** a new test class goes in exactly one group of `groups.json`. After any marker change, run `docs-snippets.sh manifest` to regenerate `coverage.json`.

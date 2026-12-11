@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using PubnubApi.DocsSnippets.Support;
 
@@ -109,9 +110,59 @@ public sealed class EquivalenceTests
         Assert.That(message, Does.Contain("var·x·=·1;·\""));
     }
 
-    /// <summary>A file with CRLF line endings is refused, whatever the text.</summary>
+    /// <summary>
+    /// A file copy with CRLF line endings gives the same result as the LF file, for a snippet and for a whole file.
+    /// A Windows checkout writes CRLF, so the file checks read through <see cref="Equivalence.ReadRepoText"/>.
+    /// </summary>
     [Test]
-    public void CrlfFileIsRefused()
+    public void CrlfCopyGivesTheSameResultAsTheLfFile()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "docs-equivalence-crlf-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var full = Path.Combine(root, "src", "new.cs");
+            Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+
+            const string lfSnippet = "// snippet.a\nvar x = 1;\n// snippet.end\n";
+            var golden = new GoldenSnippet("src/x.cs", SampleId, "var x = 1;");
+            var entry = Entry(SampleId);
+
+            File.WriteAllText(full, lfSnippet, new UTF8Encoding(false));
+            var lfResult = Equivalence.CheckSnippetFile(golden, entry, root);
+
+            File.WriteAllText(full, lfSnippet.Replace("\n", "\r\n"), new UTF8Encoding(false));
+            Assert.That(File.ReadAllText(full), Does.Contain("\r\n"), "the copy must really have CRLF");
+            var crlfResult = Equivalence.CheckSnippetFile(golden, entry, root);
+
+            Assert.That(lfResult, Is.Null);
+            Assert.That(crlfResult, Is.EqualTo(lfResult));
+            Assert.That(Equivalence.ReadRepoText(root, "src/new.cs"), Is.EqualTo(lfSnippet));
+
+            const string lfWhole = "keep\n// snippet.end\n";
+            var wholeGolden = new GoldenWholeFile("src/w.cs", new[] { "// snippet.end" }, "keep\n\n");
+            var wholeEntry = new RepointWholeFile("src/w.cs", "src/new.cs", new[] { "// snippet.end" }, null);
+
+            File.WriteAllText(full, lfWhole, new UTF8Encoding(false));
+            var lfWholeResult = Equivalence.CheckWholeFileFile(wholeGolden, wholeEntry, root);
+
+            File.WriteAllText(full, lfWhole.Replace("\n", "\r\n"), new UTF8Encoding(false));
+            var crlfWholeResult = Equivalence.CheckWholeFileFile(wholeGolden, wholeEntry, root);
+
+            Assert.That(lfWholeResult, Is.Null);
+            Assert.That(crlfWholeResult, Is.EqualTo(lfWholeResult));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>The pure check refuses a carriage return in the text it is given, so only LF text reaches the extractor.</summary>
+    [Test]
+    public void CrlfTextIsRefusedByThePureCheck()
     {
         var golden = new GoldenSnippet("src/x.cs", SampleId, "var x = 1;");
         var entry = Entry(SampleId);

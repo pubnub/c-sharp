@@ -5,14 +5,35 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT="$SCRIPT_DIR/PubnubApi.DocsSnippets.Tests.csproj"
 GROUPS_FILE="$SCRIPT_DIR/groups.json"
-LOCK_DIR="/tmp/pubnub-csharp-docs-snippets-live.lock"
+LOCK_DIR="${TMPDIR:-/tmp}/pubnub-csharp-docs-snippets-live.lock"
 LIVE_NAMESPACE="PubnubApi.DocsSnippets.Live"
 
-DOTNET="${DOTNET:-$HOME/.dotnet/dotnet}"
-if [ ! -f "$DOTNET" ]; then
-    DOTNET="dotnet"
-fi
+DOTNET="${DOTNET:-dotnet}"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+
+# Converts a path for a native tool (dotnet, Python, git). Under Git Bash on Windows, cygpath -w gives the Windows form.
+# Elsewhere the path is returned unchanged.
+to_native_path() {
+    if command -v cygpath >/dev/null 2>&1; then
+        cygpath -w "$1"
+    else
+        printf '%s\n' "$1"
+    fi
+}
+
+# Sets PYTHON to python3 when it runs, else python. Exits with a message when neither is Python 3.
+PYTHON=""
+find_python() {
+    local candidate
+    for candidate in python3 python; do
+        if "$candidate" -c 'import sys; sys.exit(0 if sys.version_info[0] >= 3 else 1)' >/dev/null 2>&1; then
+            PYTHON="$candidate"
+            return 0
+        fi
+    done
+    echo "Python 3 is needed to read groups.json. Install it and put python3 or python on PATH." >&2
+    exit 1
+}
 
 GROUP_CLASSES_PY='
 import json, sys
@@ -97,7 +118,7 @@ acquire_lock() {
 }
 
 cmd_build() {
-    "$DOTNET" build "$PROJECT"
+    "$DOTNET" build "$(to_native_path "$PROJECT")"
 }
 
 # Runs the built tests with one filter. Sets TEST_EXIT and TEST_NO_MATCH.
@@ -173,7 +194,10 @@ cmd_run() {
 
     unset LIVE_GROUP LIVE_FILTER
     if [ -n "$group" ]; then
-        classes="$(python3 -I -c "$GROUP_CLASSES_PY" "$GROUPS_FILE" "$group")" || exit 1
+        find_python
+        classes="$("$PYTHON" -I -c "$GROUP_CLASSES_PY" "$(to_native_path "$GROUPS_FILE")" "$group")" || exit 1
+        # Windows Python writes CRLF, and a trailing CR would end up in the filter.
+        classes="${classes//$'\r'/}"
         while IFS= read -r cls; do
             [ -n "$cls" ] || continue
             group_filter="${group_filter:+$group_filter|}FullyQualifiedName~$cls"
@@ -250,14 +274,14 @@ cmd_docs_check() {
     if [ -n "$ref" ]; then
         DOCS_CHECK_TMP="$(mktemp -d)"
         trap 'rm -rf "$DOCS_CHECK_TMP"' EXIT
-        git -C "$docs" archive "$ref" docs/sdks/c-sharp.md docs/sdks/c-sharp | tar -x -C "$DOCS_CHECK_TMP"
+        git -C "$(to_native_path "$docs")" archive "$ref" docs/sdks/c-sharp.md docs/sdks/c-sharp | tar -x -C "$DOCS_CHECK_TMP"
         root="$DOCS_CHECK_TMP"
     else
         root="$docs"
     fi
 
     cmd_build
-    export DOCS_CHECK_ROOT="$root"
+    export DOCS_CHECK_ROOT="$(to_native_path "$root")"
     if [ "$report_only" = 1 ]; then
         export DOCS_CHECK_REPORT_ONLY=1
     else

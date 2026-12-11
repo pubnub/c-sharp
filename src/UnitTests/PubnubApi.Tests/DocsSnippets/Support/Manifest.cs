@@ -140,7 +140,7 @@ public static class Manifest
     private static IReadOnlyList<GroupDef> ReadGroupsOrEmpty(string projectDir)
     {
         var path = Path.Combine(projectDir, GroupsFile);
-        return File.Exists(path) ? GroupsCheck.ReadGroups(File.ReadAllText(path)) : Array.Empty<GroupDef>();
+        return File.Exists(path) ? GroupsCheck.ReadGroups(Equivalence.ReadLf(path)) : Array.Empty<GroupDef>();
     }
 
     /// <summary>The entries of snippet-exceptions.json in the project folder, or none when the file does not exist.</summary>
@@ -148,7 +148,7 @@ public static class Manifest
     {
         var path = Path.Combine(projectDir, ExceptionsFile);
         return File.Exists(path)
-            ? ReadExceptions(File.ReadAllText(path))
+            ? ReadExceptions(Equivalence.ReadLf(path))
             : Array.Empty<SnippetException>();
     }
 

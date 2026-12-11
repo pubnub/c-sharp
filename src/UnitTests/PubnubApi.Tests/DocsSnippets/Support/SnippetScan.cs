@@ -332,7 +332,7 @@ public static class SnippetScan
 
     private static ScannedFile ScanFile(string repoRoot, string fullPath, IReadOnlyList<SnippetException> exceptions)
     {
-        var text = File.ReadAllText(fullPath).Replace("\r\n", "\n");
+        var text = Equivalence.ReadLf(fullPath);
         var lex = CodeLexer.Run(text);
         var file = new ScannedFile(RepoPathOf(repoRoot, fullPath), lex.Lines, lex.Code);
         var raws = ParseMarkers(file, lex);

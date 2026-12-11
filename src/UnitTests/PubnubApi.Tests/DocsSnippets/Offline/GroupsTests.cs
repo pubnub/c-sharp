@@ -29,14 +29,14 @@ public class GroupsTests
         var projectDir = SnippetScan.ProjectDir(root!);
         var groupsPath = Path.Combine(projectDir, Manifest.GroupsFile);
         Assert.That(File.Exists(groupsPath), Is.True, "groups.json is missing");
-        var groups = GroupsCheck.ReadGroups(File.ReadAllText(groupsPath));
+        var groups = GroupsCheck.ReadGroups(Equivalence.ReadLf(groupsPath));
         var classes = SnippetScan.Scan(root!).TestClasses;
 
         IReadOnlyList<string>? choices = null;
         var workflow = Path.Combine(root!, GroupsCheck.WorkflowPath.Replace('/', Path.DirectorySeparatorChar));
         if (File.Exists(workflow))
         {
-            choices = GroupsCheck.ReadWorkflowChoices(File.ReadAllText(workflow));
+            choices = GroupsCheck.ReadWorkflowChoices(Equivalence.ReadLf(workflow));
             Assert.That(choices, Is.Not.Null, "the workflow has no group input");
         }
         else

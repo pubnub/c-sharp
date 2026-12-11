@@ -3,13 +3,20 @@
 This folder holds the tests that run the code samples of the PubNub C# documentation against real PubNub keysets.
 The docs embed code from this repository by URL, so a sample that breaks here breaks the docs.
 
-The folder is its own project, `PubnubApi.DocsSnippets.Tests.csproj`, which targets net10.0. The parent project
-`PubnubApi.Tests` (net6.0) excludes this folder, so the parent project's tests, framework and count are unaffected.
+The folder is its own project, `PubnubApi.DocsSnippets.Tests.csproj`, which targets net8.0. The project is not in
+`src/Pubnub.sln`, so a solution restore, build or IDE "Run all tests" never starts the live tests. `docs-snippets.sh`
+drives the project. The parent project `PubnubApi.Tests` (net6.0) excludes this folder, so the parent project's tests,
+framework and count are unaffected.
 
 ## Prerequisites
 
-- .NET SDK 10.0 at `~/.dotnet/dotnet`. The script uses that file when it exists, otherwise `dotnet` from `PATH`.
+- .NET 8 SDK or newer as `dotnet` on `PATH`. The tests run on the Microsoft.NETCore.App 8.0 runtime, which the .NET 8 SDK
+  installs. A newer SDK alone does not include it. To use another `dotnet` binary, set `DOTNET` to its path.
 - Python 3 for reading `groups.json` in the `run` command.
+
+On Windows the script runs in Git Bash, with a native .NET 8 `dotnet` and Python 3 on `PATH` (as `python3` or `python`).
+The script converts the paths it passes to those tools with `cygpath -w`. `.gitattributes` keeps this folder's files LF,
+because the docs fetch the LF blobs and the raw string fixtures must keep LF.
 - The live keys in the repository root file `.env.local` (mode 600, never committed).
 
 ## Keys
@@ -35,7 +42,7 @@ Run everything from the repository root or from this folder.
 | `docs-snippets.sh janitor` | Runs the janitor tests | Per role |
 | `docs-snippets.sh preflight` | Runs the preflight tests | Per role |
 
-`run` and the maintenance commands take a lock at `/tmp/pubnub-csharp-docs-snippets-live.lock`. A second live run
+`run` and the maintenance commands take a lock at `${TMPDIR:-/tmp}/pubnub-csharp-docs-snippets-live.lock`. A second live run
 stops with exit code 2 and names the pid that holds the lock.
 
 ## Layout

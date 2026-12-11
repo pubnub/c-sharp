@@ -39,9 +39,10 @@ public sealed record Repoint(IReadOnlyList<RepointEntry> Entries, IReadOnlyList<
 
 /// <summary>
 /// The equivalence check: every golden that has a repoint entry must equal the text the extractor extracts from the
-/// new file, byte for byte (or the approved text). The check runs on the repository working tree, which the docs
-/// fetch from the branch's blobs, so it refuses CRLF. The pure functions take in-memory text, and the file
-/// functions wrap them.
+/// new file, byte for byte (or the approved text). The docs fetch LF blobs from the branch, so every repository file
+/// is read through <see cref="ReadRepoText"/>, which turns CRLF into LF. A Windows checkout then compares the same as
+/// an LF checkout. The pure functions take in-memory text and refuse a carriage return in it, and the file functions
+/// wrap them.
 /// </summary>
 public static class Equivalence
 {
@@ -65,7 +66,7 @@ public static class Equivalence
     /// <summary>Loads goldens.json.</summary>
     public static Goldens LoadGoldens(string path)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
+        using var document = JsonDocument.Parse(ReadLf(path));
         var root = document.RootElement;
         var snippets = root.GetProperty("snippets").EnumerateArray()
             .Select(item => new GoldenSnippet(
@@ -91,7 +92,7 @@ public static class Equivalence
     /// <summary>Loads repoint.json. A missing file is an error, because the check needs it.</summary>
     public static Repoint LoadRepoint(string path)
     {
-        using var document = JsonDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
+        using var document = JsonDocument.Parse(ReadLf(path));
         var root = document.RootElement;
         var entries = root.GetProperty("entries").EnumerateArray()
             .Select(item => new RepointEntry(
@@ -113,12 +114,29 @@ public static class Equivalence
 
     /// <summary>
     /// Reads a repository file the way the extractor sees it: the bytes decoded as UTF-8, with a byte order mark kept
-    /// as U+FEFF (the docs fetch the raw bytes).
+    /// as U+FEFF (the docs fetch the raw bytes), and CRLF turned into LF (the docs fetch the LF blob, and a Windows
+    /// checkout writes CRLF).
     /// </summary>
     public static string ReadRepoText(string repoRoot, string repoPath)
     {
         var full = Path.Combine(repoRoot, repoPath.Replace('/', Path.DirectorySeparatorChar));
-        return new UTF8Encoding(false).GetString(File.ReadAllBytes(full));
+        return NormalizeNewlines(new UTF8Encoding(false).GetString(File.ReadAllBytes(full)));
+    }
+
+    /// <summary>
+    /// Reads a text file for comparison or parsing, with CRLF turned into LF and a byte order mark dropped, as
+    /// <see cref="File.ReadAllText(string)"/> drops it. Use this for JSON, manifests and sources that are parsed or
+    /// compared, so a Windows checkout reads the same text as an LF checkout.
+    /// </summary>
+    public static string ReadLf(string fullPath)
+    {
+        return NormalizeNewlines(File.ReadAllText(fullPath, new UTF8Encoding(false)));
+    }
+
+    /// <summary>Turns every CRLF into LF. A lone carriage return is left alone.</summary>
+    public static string NormalizeNewlines(string text)
+    {
+        return text.Replace("\r\n", "\n");
     }
 
     /// <summary>Returns the CRLF message when the text contains a carriage return, otherwise null.</summary>
@@ -162,7 +180,8 @@ public static class Equivalence
 
     /// <summary>
     /// Checks one golden id against its repoint entry, given the text of the new file. Returns null when it passes.
-    /// The new id is extracted with the extractor and the default prefixes.
+    /// The new id is extracted with the extractor and the default prefixes. The text must be LF: a carriage return
+    /// is refused, and the file functions give LF text from <see cref="ReadRepoText"/>.
     /// </summary>
     public static string? CheckSnippetText(GoldenSnippet golden, RepointEntry entry, string newFileText)
     {

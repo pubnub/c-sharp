@@ -330,7 +330,7 @@ public static class LintMarkers
             .OrderBy(path => path, StringComparer.Ordinal);
         foreach (var path in paths)
         {
-            var lex = SnippetScan.CodeLexer.Run(File.ReadAllText(path).Replace("\r\n", "\n"));
+            var lex = SnippetScan.CodeLexer.Run(Equivalence.ReadLf(path));
             var repoPath = SnippetScan.RepoPathOf(repoRoot, path);
             for (var line = 0; line < lex.Code.Length; line++)
             {

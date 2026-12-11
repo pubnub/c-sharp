@@ -58,7 +58,7 @@ src/
   Api/PubnubApiPCL/, PubnubApiUWP/, PubnubApiUnity/   Projects that link ..\PubnubApi\**\*.cs file by file
   UnitTests/
     PubnubApi.Tests/               NUnit tests: mostly live, plus offline event-engine and crypto tests
-      DocsSnippets/                Docs samples as live tests, its own net10.0 project (see its README.md)
+      DocsSnippets/                Docs samples as live tests, its own net8.0 project, not in Pubnub.sln. Run it with docs-snippets.sh (see its README.md)
     PubnubApiPCL.Tests/            Links the PubnubApi.Tests files against PubnubPCL; the only unit test project CI runs
     AcceptanceTests/               SpecFlow contract tests against PubNub's mock server (CI only)
     MockServerPubnubApi*/          Legacy local mock server for the disabled stub mode

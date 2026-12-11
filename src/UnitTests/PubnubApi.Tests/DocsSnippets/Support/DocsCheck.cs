@@ -153,15 +153,15 @@ public static class DocsCheck
     public static string Format(DocsCheckReport report)
     {
         var builder = new StringBuilder();
-        builder.AppendLine($"docs check: {report.Tags} C# tags on {report.Pages} pages scanned ({report.OtherUrlTags} tags point elsewhere, not counted)");
+        builder.Append($"docs check: {report.Tags} C# tags on {report.Pages} pages scanned ({report.OtherUrlTags} tags point elsewhere, not counted)\n");
         foreach (var entry in report.Counts)
         {
-            builder.AppendLine($"  {entry.Key,-14} {entry.Value}");
+            builder.Append($"  {entry.Key,-14} {entry.Value}\n");
         }
 
         foreach (var line in report.Problems)
         {
-            builder.AppendLine($"{line.Status} {line.Location} {line.Target}: {line.Reason}");
+            builder.Append($"{line.Status} {line.Location} {line.Target}: {line.Reason}\n");
         }
 
         return builder.ToString().TrimEnd();
@@ -655,7 +655,7 @@ public static class DocsCheck
             return new Coverage(new List<CoverageSnippet>(), new List<CoverageFile>());
         }
 
-        using var document = JsonDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
+        using var document = JsonDocument.Parse(Equivalence.ReadLf(path));
         var root = document.RootElement;
         var snippets = new List<CoverageSnippet>();
         if (root.TryGetProperty("snippets", out var snippetArray))
@@ -691,7 +691,7 @@ public static class DocsCheck
             return rows;
         }
 
-        using var document = JsonDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
+        using var document = JsonDocument.Parse(Equivalence.ReadLf(path));
         if (!document.RootElement.TryGetProperty("exceptions", out var array))
         {
             return rows;

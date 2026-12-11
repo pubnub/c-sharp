@@ -31,7 +31,7 @@ public class ManifestTests
             return;
         }
 
-        var committed = File.Exists(path) ? File.ReadAllText(path) : "";
+        var committed = File.Exists(path) ? Equivalence.ReadLf(path) : "";
         Assert.That(StripOneNewline(committed), Is.EqualTo(StripOneNewline(generated)),
             "coverage.json is stale. Run: docs-snippets.sh manifest");
     }
@@ -83,7 +83,7 @@ public class ManifestTests
 
         var path = Path.Combine(SnippetScan.ProjectDir(root!), Manifest.ExceptionsFile);
         Assert.That(File.Exists(path), Is.True, "snippet-exceptions.json is missing");
-        using var document = JsonDocument.Parse(File.ReadAllText(path));
+        using var document = JsonDocument.Parse(Equivalence.ReadLf(path));
         var items = document.RootElement.GetProperty("exceptions").EnumerateArray().ToList();
         foreach (var item in items)
         {

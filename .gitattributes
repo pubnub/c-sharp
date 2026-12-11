@@ -61,3 +61,10 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+###############################################################################
+# The docs snippet tests compare repository text with the LF blobs that the docs
+# fetch, and their C# raw string fixtures must keep LF on Windows too, so these
+# files always check out with LF line endings.
+###############################################################################
+src/UnitTests/PubnubApi.Tests/DocsSnippets/** text eol=lf
