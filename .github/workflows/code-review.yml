@@ -20,7 +20,7 @@ jobs:
     name: Run review
     if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on:
-      group: organization/macos-gh
+      group: organization/Default
     timeout-minutes: 20
     outputs:
       findings: ${{ steps.review.outputs.findings }}
