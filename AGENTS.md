@@ -135,6 +135,7 @@ dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "Fully
   - `PN_PUB_KEY`, `PN_SUB_KEY`, `PN_SEC_KEY`
   - `PN_PAM_PUB_KEY`, `PN_PAM_SUB_KEY`, `PN_PAM_SEC_KEY`, which fall back to the `demo-36` keyset
   - `PN_DS_*` (Data Sync) and `PN_CAT_*` (grant categories)
+  - The docs snippet tests (`src/UnitTests/PubnubApi.Tests/DocsSnippets/`) read `CSHARP_*` variables instead, or the same names from `.env.local` at the repository root, as their README describes.
 
   They publish to real keysets, so don't run live tests unless asked. Without keys they fail with network or access errors; that is not a regression from your change.
 - **The `run-checks` skill** has the full verification workflow, including two scripts: `Test-LinkedSources.ps1` checks the hand-maintained project file lists, and `Test-ConfigureAwait.ps1` checks the await rule.
@@ -161,11 +162,11 @@ dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "Fully
   - Keep historical misspellings such as `PreapareTransportRequest`, `PNStatus.AdditonalData` and `PNHereNowResultEx`.
   - New `SubscribeCallback` events must be `virtual` with an empty body, like `DataSyncEvent`; a new abstract member breaks customer subclasses.
   - Before changing a signature, search for overrides and call sites, including in tests and snippets.
-- **Test every behavior change**, preferring offline tests. Test projects use NUnit 3 with `LangVersion 10`, so test code can't use C# 11 or 12 syntax.
+- **Test every behavior change**, preferring offline tests. Test projects use NUnit 3 with `LangVersion 10`, so test code can't use C# 11 or 12 syntax. The exception is the docs snippets project (`DocsSnippets/`), a separate net8.0 project on `LangVersion 12`.
 - **Match the surrounding style.** There is no `.editorconfig`.
   - Follow the file you edit for tabs or spaces, and for block or file-scoped namespaces.
   - Private fields are mostly camelCase without an underscore.
-  - Nullable reference types are not enabled.
+  - Nullable reference types are not enabled, except in the docs snippets project (`DocsSnippets/`), which enables them.
   - Add XML doc comments to new public members; the Unity build generates documentation and warns (CS1591) about undocumented ones.
 - **Leave versions and changelogs to the release bot:** `AssemblyInfo.cs`, `PackageVersion` and `PackageReleaseNotes` in the library `.csproj` files, `.pubnub.yml` and `CHANGELOG`. Suggest the changelog line for the PR description instead.
 - **Protect secrets.** Never print or commit keys; tests read them from environment variables.

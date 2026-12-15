@@ -3,7 +3,8 @@ name: Live tests
 # Live docs snippet tests of the C# SDK docs (src/UnitTests/PubnubApi.Tests/DocsSnippets/): every code sample that the
 # public C# SDK docs embed from this repository, run against the real PubNub service.
 # Runs on non-draft pull requests into master from this repository, and on demand. No scheduled runs. Draft pull
-# requests and pull requests from forks run no live job (no secrets for fork code). Not a required check.
+# requests and pull requests from forks run no job (no secrets for fork code, and no fork code on the runners). Not a
+# required check.
 #
 # One live job per API group. The groups and their test classes are in groups.json next to the README of that folder.
 # The offline job turns that file into the job matrix, so a new group needs no change here except the `group` input
@@ -66,7 +67,11 @@ permissions:
 jobs:
   offline:
     name: Offline checks (build, lint, plan)
-    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
+    env:
+      # Never read an env file, the same as the live jobs.
+      LIVE_ENV_FILE: /dev/null
+    # Pull requests: only non-draft ones from a branch of this repository, so fork code never builds on the organization runners.
+    if: ${{ github.event_name != 'pull_request' || (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on:
       group: organization/Default
     timeout-minutes: 30

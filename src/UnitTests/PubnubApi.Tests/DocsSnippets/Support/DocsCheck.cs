@@ -33,17 +33,21 @@ public sealed record DocsCheckLine(string Location, string Target, string Status
 public sealed class DocsCheckReport
 {
     /// <summary>Creates a report.</summary>
-    public DocsCheckReport(int pages, int tags, int otherUrlTags, IReadOnlyDictionary<string, int> counts, IReadOnlyList<DocsCheckLine> problems)
+    public DocsCheckReport(int pages, int pagesWithTags, int tags, int otherUrlTags, IReadOnlyDictionary<string, int> counts, IReadOnlyList<DocsCheckLine> problems)
     {
         Pages = pages;
+        PagesWithTags = pagesWithTags;
         Tags = tags;
         OtherUrlTags = otherUrlTags;
         Counts = counts;
         Problems = problems;
     }
 
-    /// <summary>Markdown and MDX pages scanned.</summary>
+    /// <summary>Markdown and MDX pages scanned, every page under docs/.</summary>
     public int Pages { get; }
+
+    /// <summary>Pages that hold at least one EmbeddedCode tag whose url points at pubnub/c-sharp.</summary>
+    public int PagesWithTags { get; }
 
     /// <summary>EmbeddedCode tags whose url points at pubnub/c-sharp.</summary>
     public int Tags { get; }
@@ -59,12 +63,12 @@ public sealed class DocsCheckReport
 }
 
 /// <summary>
-/// The docs check. It reads the EmbeddedCode tags of the docs pages (a checkout or a git archive), and classifies every
-/// (tag, id) and every whole-file tag that points at pubnub/c-sharp. A classification is live, compile-only or
-/// exception, or NOT COVERED: the file is missing from the repository working tree, the extractor does not find the id
-/// with the tag's remove and prefixes, or coverage.json does not list it for that path. The file and id are the ones
-/// that repoint.json gives for the embed, or the embed's own when it has no entry. A ref other than refs/heads/master
-/// is REF.
+/// The docs check. It reads the EmbeddedCode tags of every .md and .mdx page under docs/ (a checkout or a git archive),
+/// and classifies every (tag, id) and every whole-file tag that points at pubnub/c-sharp, wherever the page is. A
+/// classification is live, compile-only or exception, or NOT COVERED: the file is missing from the repository working
+/// tree, the extractor does not find the id with the tag's remove and prefixes, or coverage.json does not list it for
+/// that path. The file and id are the ones that repoint.json gives for the embed, or the embed's own when it has no
+/// entry. A ref other than refs/heads/master is REF.
 /// </summary>
 public static class DocsCheck
 {
@@ -72,7 +76,7 @@ public static class DocsCheck
     private const string RawMarker = "raw.githubusercontent.com/pubnub/c-sharp/";
     private const string MasterRef = "refs/heads/master";
 
-    /// <summary>Runs the check. The docs root holds docs/sdks/c-sharp.md and docs/sdks/c-sharp/.</summary>
+    /// <summary>Runs the check. The docs root holds a docs/ folder.</summary>
     /// <param name="docsRoot">A docs checkout, or a folder that holds the same two paths.</param>
     /// <param name="repoRoot">The repository working tree that the urls point at.</param>
     /// <param name="projectFolder">The DocsSnippets folder, which holds coverage.json and snippet-exceptions.json.</param>
@@ -93,11 +97,13 @@ public static class DocsCheck
         };
         var problems = new List<DocsCheckLine>();
         var tagCount = 0;
+        var pagesWithTags = 0;
         var otherUrlTags = 0;
 
         foreach (var page in pages)
         {
             var text = Equivalence.ReadRepoText(docsRoot, page);
+            var pageHasTag = false;
             foreach (var tag in ParseEmbeds(text, page))
             {
                 if (!tag.Url.Contains(RawMarker, StringComparison.Ordinal))
@@ -107,6 +113,7 @@ public static class DocsCheck
                 }
 
                 tagCount++;
+                pageHasTag = true;
                 var location = $"{tag.File}:{tag.Line}";
                 var (gitRef, repoPath) = ParseRawUrl(tag.Url);
                 if (gitRef != MasterRef)
@@ -144,16 +151,21 @@ public static class DocsCheck
                     }
                 }
             }
+
+            if (pageHasTag)
+            {
+                pagesWithTags++;
+            }
         }
 
-        return new DocsCheckReport(pages.Count, tagCount, otherUrlTags, counts, problems);
+        return new DocsCheckReport(pages.Count, pagesWithTags, tagCount, otherUrlTags, counts, problems);
     }
 
     /// <summary>The report as text: the counts table, then every NOT COVERED and REF line.</summary>
     public static string Format(DocsCheckReport report)
     {
         var builder = new StringBuilder();
-        builder.Append($"docs check: {report.Tags} C# tags on {report.Pages} pages scanned ({report.OtherUrlTags} tags point elsewhere, not counted)\n");
+        builder.Append($"docs check: {report.Tags} C# tags on {report.PagesWithTags} of {report.Pages} pages scanned under docs/ ({report.OtherUrlTags} tags point elsewhere, not counted)\n");
         foreach (var entry in report.Counts)
         {
             builder.Append($"  {entry.Key,-14} {entry.Value}\n");
@@ -321,16 +333,11 @@ public static class DocsCheck
         counts[status] = counts.TryGetValue(status, out var value) ? value + 1 : 1;
     }
 
+    /// <summary>Every .md and .mdx page under docs/, as docs-root-relative paths with forward slashes, in ordinal order.</summary>
     private static List<string> DocsPages(string docsRoot)
     {
         var pages = new List<string>();
-        var single = Path.Combine(docsRoot, "docs", "sdks", "c-sharp.md");
-        if (File.Exists(single))
-        {
-            pages.Add("docs/sdks/c-sharp.md");
-        }
-
-        var folder = Path.Combine(docsRoot, "docs", "sdks", "c-sharp");
+        var folder = Path.Combine(docsRoot, "docs");
         if (Directory.Exists(folder))
         {
             foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))

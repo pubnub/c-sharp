@@ -126,7 +126,7 @@ run_tests() {
     local filter="$1" log
     log="$(mktemp)"
     set +e
-    "$DOTNET" test "$PROJECT" --no-build --filter "$filter" --logger "console;verbosity=normal" 2>&1 | tee "$log"
+    "$DOTNET" test "$(to_native_path "$PROJECT")" --no-build --filter "$filter" --logger "console;verbosity=normal" 2>&1 | tee "$log"
     TEST_EXIT=${PIPESTATUS[0]}
     set -e
     TEST_NO_MATCH=0
@@ -140,8 +140,8 @@ cmd_offline() {
     cmd_build
     run_tests "FullyQualifiedName~PubnubApi.DocsSnippets.Offline"
     if [ "$TEST_NO_MATCH" = 1 ]; then
-        echo "0 offline tests"
-        exit 0
+        echo "offline: no offline tests matched the filter" >&2
+        exit 1
     fi
     exit "$TEST_EXIT"
 }
@@ -274,7 +274,7 @@ cmd_docs_check() {
     if [ -n "$ref" ]; then
         DOCS_CHECK_TMP="$(mktemp -d)"
         trap 'rm -rf "$DOCS_CHECK_TMP"' EXIT
-        git -C "$(to_native_path "$docs")" archive "$ref" docs/sdks/c-sharp.md docs/sdks/c-sharp | tar -x -C "$DOCS_CHECK_TMP"
+        git -C "$(to_native_path "$docs")" archive "$ref" docs | tar -x -C "$DOCS_CHECK_TMP"
         root="$DOCS_CHECK_TMP"
     else
         root="$docs"

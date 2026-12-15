@@ -1817,14 +1817,13 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
             "the count line printed although GetSubscribedChannels should throw on a fresh client");
         Assert.That(recorder.Calls.Skip(mark).Any(), Is.False, "the local calls sent a request");
 
-        // The live copy: after a subscription the call no longer throws. Observed live: it returns an empty list although
-        // the client is subscribed to channel1 (the Watch reaches connected), so the list is pinned as observed rather than
-        // asserted as the channel list.
+        // The live copy: after a subscription the call no longer throws. The SDK returns an empty list here although the
+        // client is subscribed to channel1 (the Watch reaches connected). The test records that behavior and fails when it changes.
         var watch = await Watch.Start(pubnub, new[] { Resources.Channel1 }).ConfigureAwait(false);
         var subscribed = pubnub.GetSubscribedChannels();
         watch.Stop();
         Assert.That(subscribed, Is.Empty,
-            "GetSubscribedChannels returned channels after a subscription; the pinned empty list needs review");
+            "GetSubscribedChannels returned channels after a subscription, while the SDK returned none when this was pinned");
     }
 
     /// <summary>The messages of the sample channel with a timetoken after the given one. The channel is cleaned before each run.</summary>

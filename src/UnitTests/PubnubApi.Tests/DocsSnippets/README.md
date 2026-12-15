@@ -21,8 +21,9 @@ because the docs fetch the LF blobs and the raw string fixtures must keep LF.
 
 ## Keys
 
-Copy `.env.example` to `.env.local` at the repository root and fill in the values. The C# code reads the file at run
-time. The script never reads or prints it. Process environment variables with the same names win over the file.
+Copy `src/UnitTests/PubnubApi.Tests/DocsSnippets/.env.example` to `.env.local` at the repository root and fill in the
+values. The C# code reads the file at run time. The script never reads or prints it. Process environment variables with
+the same names win over the file.
 `LIVE_ENV_FILE` points the tests at another file.
 
 The names are `CSHARP_PUBLISH_KEY`, `CSHARP_SUBSCRIBE_KEY`, `CSHARP_PAM_*`, `CSHARP_DS_*`, `PUBNUB_ADMIN_API_KEY` and the
@@ -189,7 +190,7 @@ contain, and that every C# embed in the docs is covered by a test.
 | Extractor | `Offline/ExtractorFixtureTests` | `Support/SnippetExtractor.cs` returns the stored `expected`, `resolved` and `missingIds` of all 77 fixtures in `Fixtures/extractor-fixtures.json`. Those values come from the docs' TypeScript `extractSnippets` and `resolveSnippet` (`src/helper/codeSnippetFetcher.ts`, unchanged since `3c69203dc`). |
 | Remove | `Offline/RemoveFixtureTests` | `ApplyRemove` gives the stored text for the 16 cases in `Fixtures/remove-fixtures.json`. The first case is the whole-file sample with the remove list of its tag. The expected values come from the docs' own `resolveSnippet` (lines 180 to 189, which hold the `remove` loop) on `origin/master` `cad06133d`, run with `tsx`. |
 | Equivalence | `Offline/EquivalenceTests` | Each golden in `Fixtures/goldens.json` equals the text the extractor extracts from its new location, byte for byte. It also covers the whole-file golden after the tag's `remove` patterns. A new location is an entry in `repoint.json`. |
-| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckRepointTests` | Every `<EmbeddedCode>` tag in `docs/sdks/c-sharp.md` and `docs/sdks/c-sharp/**/*.md(x)` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the extractor finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones `repoint.json` gives the embed, or its own when there is no entry, so a repointed embed does not need its old file. Every ref must be `refs/heads/master`. |
+| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckRepointTests` | Every `<EmbeddedCode>` tag in any `.md` or `.mdx` page under `docs/` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the extractor finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones `repoint.json` gives the embed, or its own when there is no entry, so a repointed embed does not need its old file. Every ref must be `refs/heads/master`. |
 
 The equivalence check reads the new files from the repository working tree and refuses CRLF, because the docs fetch
 LF bytes. A difference message names the first differing line and shows both lines, with spaces as `·` and tabs as `→`.
@@ -231,7 +232,7 @@ src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh docs-check <docs rep
 has no new location is only counted (`not yet ported: <n> ids`). With `LIVE_EQUIVALENCE_STRICT=1` it fails and lists
 those goldens.
 
-`docs-check` needs a docs checkout. With `--ref`, the script reads `docs/sdks/c-sharp.md` and `docs/sdks/c-sharp` from
+`docs-check` needs a docs checkout. With `--ref`, the script reads the `docs` folder from
 that git ref into a temporary folder, which it removes on exit. Without `--ref`, it reads the folder itself. The check
 fails on any `NOT COVERED` or `REF` line. `--report-only` (or `DOCS_CHECK_REPORT_ONLY=1`) prints the same report and
 does not fail. The test reads `DOCS_CHECK_ROOT`, which the script sets.

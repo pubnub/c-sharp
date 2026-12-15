@@ -7,7 +7,7 @@ using DocsChecker = PubnubApi.DocsSnippets.Support.DocsCheck;
 namespace PubnubApi.DocsSnippets.DocsCheck;
 
 /// <summary>
-/// The docs check. It needs a docs checkout in DOCS_CHECK_ROOT (docs/sdks/c-sharp.md and docs/sdks/c-sharp/),
+/// The docs check. It needs a docs checkout in DOCS_CHECK_ROOT (its docs/ folder is scanned),
 /// so it is not an offline test. DOCS_CHECK_REPORT_ONLY=1 prints the report without failing.
 /// </summary>
 [TestFixture]

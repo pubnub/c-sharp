@@ -8,7 +8,7 @@ alwaysApply: false
 
 - **Language level:**
   - Library projects use `LangVersion latest` (Unity uses `default`) and are built with the .NET 8+ SDK, so C# 12 syntax compiles. APIs, however, must exist in .NET Standard 2.0; see `projects-and-builds.mdc`.
-  - `PubnubApi.Tests` and `MockServerPubnubApi` pin `LangVersion 10`. Don't use primary constructors, collection expressions, raw string literals or `required` members in test code.
+  - `PubnubApi.Tests` and `MockServerPubnubApi` pin `LangVersion 10`. Don't use primary constructors, collection expressions, raw string literals or `required` members in test code. The docs snippets project (`DocsSnippets/`) is the exception: it is a separate net8.0 project on `LangVersion 12`.
 - **Style:** there is no `.editorconfig`, so follow the file you edit.
   - Some files use tabs (`Transport/Middleware.cs`, `EventEngine/Core/*`, `Entity/*`, `RetryConfiguration.cs`); most use 4 spaces. New files use 4 spaces.
   - Keep the file's block or file-scoped namespace.
@@ -22,7 +22,7 @@ alwaysApply: false
   | `PubnubApi.EventEngine.*` | Event engines |
   | `PubnubApi.Security.Crypto[.Cryptors]` | Crypto |
 
-- **Nullable reference types are off.** Don't add `#nullable` or `?` on reference types.
+- **Nullable reference types are off**, except in the docs snippets project, which enables them. Don't add `#nullable` or `?` on reference types.
 - **Culture:** format numbers that go into URLs with `CultureInfo.InvariantCulture`.
 - **Logging:** use the lazy overload for expensive messages, `logger?.Debug(() => $"...")`. Never log keys, tokens or cipher keys.
 - **Visibility:** keep helpers `internal`. There is no `InternalsVisibleTo`, so tests only see the public API. Assemblies are strong-named with `pubnub.snk`.
