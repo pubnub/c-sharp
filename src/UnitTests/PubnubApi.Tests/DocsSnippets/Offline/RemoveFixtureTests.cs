@@ -25,7 +25,7 @@ public sealed class RemoveFixtureTests
     /// <summary>The remove cases, read from the copy in the output folder.</summary>
     public static IEnumerable<TestCaseData> Cases()
     {
-        var path = Path.Combine(Equivalence.FixtureFolder, "remove-fixtures.json");
+        var path = Path.Combine(RepoFiles.FixtureFolder, "remove-fixtures.json");
         using var document = JsonDocument.Parse(File.ReadAllText(path, new UTF8Encoding(false)));
         foreach (var item in document.RootElement.GetProperty("cases").EnumerateArray())
         {

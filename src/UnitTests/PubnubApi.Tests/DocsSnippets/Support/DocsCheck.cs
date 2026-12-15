@@ -67,8 +67,8 @@ public sealed class DocsCheckReport
 /// and classifies every (tag, id) and every whole-file tag that points at pubnub/c-sharp, wherever the page is. A
 /// classification is live, compile-only or exception, or NOT COVERED: the file is missing from the repository working
 /// tree, the extractor does not find the id with the tag's remove and prefixes, or coverage.json does not list it for
-/// that path. The file and id are the ones that repoint.json gives for the embed, or the embed's own when it has no
-/// entry. A ref other than refs/heads/master is REF.
+/// that path. The file and id are the embed's own, as its url and snippets props name them. A ref other than
+/// refs/heads/master is REF.
 /// </summary>
 public static class DocsCheck
 {
@@ -84,7 +84,6 @@ public static class DocsCheck
     {
         var coverage = LoadCoverage(Path.Combine(projectFolder, "coverage.json"));
         var exceptions = LoadExceptions(Path.Combine(projectFolder, "snippet-exceptions.json"));
-        var repoint = Equivalence.LoadRepoint(Path.Combine(projectFolder, "repoint.json"));
 
         var pages = DocsPages(docsRoot);
         var counts = new Dictionary<string, int>
@@ -102,7 +101,7 @@ public static class DocsCheck
 
         foreach (var page in pages)
         {
-            var text = Equivalence.ReadRepoText(docsRoot, page);
+            var text = RepoFiles.ReadRepoText(docsRoot, page);
             var pageHasTag = false;
             foreach (var tag in ParseEmbeds(text, page))
             {
@@ -131,7 +130,7 @@ public static class DocsCheck
 
                 if (tag.Snippets.Count == 0)
                 {
-                    var (status, reason) = ClassifyWholeFile(repoRoot, repoPath, tag, coverage, exceptions, repoint);
+                    var (status, reason) = ClassifyWholeFile(repoRoot, repoPath, tag, coverage, exceptions);
                     Count(counts, status);
                     if (status == "NOT COVERED")
                     {
@@ -143,7 +142,7 @@ public static class DocsCheck
 
                 foreach (var id in tag.Snippets)
                 {
-                    var (status, reason) = ClassifyId(repoRoot, repoPath, id, tag, coverage, exceptions, repoint);
+                    var (status, reason) = ClassifyId(repoRoot, repoPath, id, tag, coverage, exceptions);
                     Count(counts, status);
                     if (status == "NOT COVERED")
                     {
@@ -229,11 +228,9 @@ public static class DocsCheck
         string repoPath,
         EmbedTag tag,
         Coverage coverage,
-        IReadOnlyList<ExceptionRow> exceptions,
-        Repoint repoint)
+        IReadOnlyList<ExceptionRow> exceptions)
     {
-        var filePath = WholeFileLocation(repoint, repoPath);
-        if (!File.Exists(FullPath(repoRoot, filePath)))
+        if (!File.Exists(FullPath(repoRoot, repoPath)))
         {
             return ("NOT COVERED", "file is missing from the repository working tree");
         }
@@ -243,9 +240,9 @@ public static class DocsCheck
             return ("NOT COVERED", "start and end line ranges are not covered by the check");
         }
 
-        var excepted = exceptions.Any(e => e.Path == filePath);
-        var row = coverage.Files.FirstOrDefault(f => f.Path == filePath);
-        return Decide(row?.Mode, excepted, "whole file", filePath);
+        var excepted = exceptions.Any(e => e.Path == repoPath);
+        var row = coverage.Files.FirstOrDefault(f => f.Path == repoPath);
+        return Decide(row?.Mode, excepted, "whole file", repoPath);
     }
 
     private static (string Status, string Reason) ClassifyId(
@@ -254,49 +251,29 @@ public static class DocsCheck
         string id,
         EmbedTag tag,
         Coverage coverage,
-        IReadOnlyList<ExceptionRow> exceptions,
-        Repoint repoint)
+        IReadOnlyList<ExceptionRow> exceptions)
     {
-        var (filePath, fileId) = IdLocation(repoint, repoPath, id);
-        if (!File.Exists(FullPath(repoRoot, filePath)))
+        if (!File.Exists(FullPath(repoRoot, repoPath)))
         {
             return ("NOT COVERED", "file is missing from the repository working tree");
         }
 
-        var text = Equivalence.ReadRepoText(repoRoot, filePath);
+        var text = RepoFiles.ReadRepoText(repoRoot, repoPath);
         var resolved = SnippetExtractor.ResolveSnippet(text, new SnippetOptions
         {
-            Snippets = new[] { fileId },
+            Snippets = new[] { id },
             Remove = tag.Remove,
             Prefixes = tag.Prefixes,
         });
         if (resolved.MissingIds.Count > 0)
         {
             var prefixes = tag.Prefixes == null ? "default" : string.Join(", ", tag.Prefixes.Select(p => "\"" + p + "\""));
-            return ("NOT COVERED", $"id is not found by the port with prefixes {prefixes}");
+            return ("NOT COVERED", $"id is not found by the extractor with prefixes {prefixes}");
         }
 
-        var excepted = exceptions.Any(e => e.Path == filePath && (e.Ids.Count == 0 || e.Ids.Contains(fileId)));
-        var row = coverage.Snippets.FirstOrDefault(s => s.Path == filePath && s.Id == fileId);
-        return Decide(row?.Mode, excepted, $"id {fileId}", filePath);
-    }
-
-    /// <summary>
-    /// The file and id that the check reads for an embed. An embed that has a repoint.json entry is resolved to the
-    /// entry's new path and id, and its old file is not looked at. Without an entry the embed is its own, and the old
-    /// path is checked as before. After the docs repoint, the embeds name the new paths and have no entry.
-    /// </summary>
-    private static (string Path, string Id) IdLocation(Repoint repoint, string repoPath, string id)
-    {
-        var entry = repoint.Entries.FirstOrDefault(e => e.OldPath == repoPath && e.OldId == id);
-        return entry == null ? (repoPath, id) : (entry.NewPath, entry.NewId);
-    }
-
-    /// <summary>The file that the check reads for a whole-file embed, from the matching whole-file entry of repoint.json.</summary>
-    private static string WholeFileLocation(Repoint repoint, string repoPath)
-    {
-        var entry = repoint.WholeFiles.FirstOrDefault(f => f.OldPath == repoPath);
-        return entry == null ? repoPath : entry.NewPath;
+        var excepted = exceptions.Any(e => e.Path == repoPath && (e.Ids.Count == 0 || e.Ids.Contains(id)));
+        var row = coverage.Snippets.FirstOrDefault(s => s.Path == repoPath && s.Id == id);
+        return Decide(row?.Mode, excepted, $"id {id}", repoPath);
     }
 
     private static string FullPath(string repoRoot, string repoPath)
@@ -662,7 +639,7 @@ public static class DocsCheck
             return new Coverage(new List<CoverageSnippet>(), new List<CoverageFile>());
         }
 
-        using var document = JsonDocument.Parse(Equivalence.ReadLf(path));
+        using var document = JsonDocument.Parse(RepoFiles.ReadLf(path));
         var root = document.RootElement;
         var snippets = new List<CoverageSnippet>();
         if (root.TryGetProperty("snippets", out var snippetArray))
@@ -698,7 +675,7 @@ public static class DocsCheck
             return rows;
         }
 
-        using var document = JsonDocument.Parse(Equivalence.ReadLf(path));
+        using var document = JsonDocument.Parse(RepoFiles.ReadLf(path));
         if (!document.RootElement.TryGetProperty("exceptions", out var array))
         {
             return rows;

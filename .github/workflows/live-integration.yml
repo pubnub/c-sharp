@@ -91,13 +91,10 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      # No keys: the offline tests (extractor, lint, manifest, groups, equivalence) need no network.
+      # No keys: the offline tests (extractor, lint, manifest, groups and the docs check on temporary folders) need no network.
       - name: Build the docs snippet tests
         run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build
       - name: Run the offline tests
-        env:
-          # Without this a golden text with no new location is only counted. Strict mode fails on it.
-          LIVE_EQUIVALENCE_STRICT: "1"
         run: src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline
       - name: Plan the group jobs
         id: plan

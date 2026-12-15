@@ -533,7 +533,7 @@ public static class SnippetExtractor
     {
         if (inClass)
         {
-            throw new NotSupportedException($"\\{escaped} inside a character class is not ported");
+            throw new NotSupportedException($"\\{escaped} inside a character class is not supported");
         }
 
         return outsideClass;

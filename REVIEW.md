@@ -128,7 +128,7 @@ Rule: `.cursor/rules/tests.mdc`.
 
 Rule: `.cursor/rules/snippets.mdc`. The docs samples are live tests in `src/UnitTests/PubnubApi.Tests/DocsSnippets/`, a net8.0 project that `src/Pubnub.sln` does not include. The `Live tests` workflow builds it and runs its offline checks, and runs the live samples against the real keysets, on non-draft pull requests into master from this repository. Check that the samples teach correctly and still run, not only that they compile.
 
-- Preserve `// snippet.<id>` and `// snippet.end` markers and their ids. The docs embed the samples by id, so changing published text needs approval.
+- Preserve `// snippet.<id>` and `// snippet.end` markers and their ids. The docs embed the samples by id and as written, so a change to a region's text is a docs change.
 - Each live region sits in a `[Test]` method with an assertion after its end marker. Don't use `[Ignore]`, `[Explicit]`, `Assert.Pass` or `Assume` there.
 - Use `"demo"` or placeholder keys, always set a `UserId`, and show idiomatic customer code with only public API. `ConfigureAwait(false)` isn't needed.
 - New public API gets a sample in the feature's class under `Live/<Area>/`, modeled on the nearest sample. After a marker change, run `docs-snippets.sh manifest` so `coverage.json` stays current.

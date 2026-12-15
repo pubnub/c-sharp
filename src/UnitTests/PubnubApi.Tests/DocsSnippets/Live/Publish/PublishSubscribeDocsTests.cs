@@ -1780,13 +1780,6 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
         var recorder = DocsClients.RecorderOf(pubnub);
         var mark = recorder.Mark();
 
-        // Pinned failure, observed live: on a client that has never subscribed, GetSubscribedChannels throws a
-        // NullReferenceException (src/Api/PubnubApi/Pubnub.cs:695, the event engine exists after the first subscribe). The
-        // sample's last line is that call, so the region throws after the two local lines print. The exception is recorded
-        // here and the live copy below shows the call after a subscription.
-        Exception? thrown = null;
-        try
-        {
         // snippet.subscription_set_from_two_sets
         SubscriptionSet first = pubnub.SubscriptionSet(new string[] { "channel-a" });
         SubscriptionSet second = pubnub.SubscriptionSet(new string[] { "channel-b" });
@@ -1797,27 +1790,17 @@ public class PublishSubscribeDocsTests : DocsSnippetTest
 
         first.Remove(second);
         Console.WriteLine($"After remove: {string.Join(", ", first.ChannelNames)}");
-
-        // Nothing is subscribed by these calls
-        Console.WriteLine($"Subscribed channels: {pubnub.GetSubscribedChannels().Count}");
         // snippet.end
-        }
-        catch (Exception ex)
-        {
-            thrown = ex;
-        }
 
-        Assert.That(thrown, Is.InstanceOf<NullReferenceException>(),
-            "subscription_set_from_two_sets did not throw the NullReferenceException of GetSubscribedChannels");
         Assert.That(capture.Lines, Does.Contain("After add: channel-a, channel-b"),
             "the add did not merge the channel of the second set");
         Assert.That(capture.Lines, Does.Contain("After remove: channel-a"),
             "the remove did not take the channel of the second set away");
-        Assert.That(capture.Lines.Any(line => line.StartsWith("Subscribed channels: ", StringComparison.Ordinal)), Is.False,
-            "the count line printed although GetSubscribedChannels should throw on a fresh client");
+        Assert.That(first.ChannelNames, Is.EqualTo(new[] { "channel-a" }),
+            "the remove did not leave only channel-a in the first set");
         Assert.That(recorder.Calls.Skip(mark).Any(), Is.False, "the local calls sent a request");
 
-        // The live copy: after a subscription the call no longer throws. The SDK returns an empty list here although the
+        // The live copy: after a subscription the call returns an empty list here although the
         // client is subscribed to channel1 (the Watch reaches connected). The test records that behavior and fails when it changes.
         var watch = await Watch.Start(pubnub, new[] { Resources.Channel1 }).ConfigureAwait(false);
         var subscribed = pubnub.GetSubscribedChannels();

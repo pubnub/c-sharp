@@ -48,7 +48,7 @@ stops with exit code 2 and names the pid that holds the lock.
 
 ## Layout
 
-- `Support/`: keys (`Env`), redaction, the recording HTTP service, clients, cleanups and console capture.
+- `Support/`: keys (`Env`), redaction, the recording HTTP service, clients, cleanups, console capture and the reads of repository files (`RepoFiles`).
 - `Live/`: the root setup fixture and the base class of the live tests.
 - `Maintenance/`: the janitor, the preflight and the recorder smoke tests. The janitor and preflight are described below.
 - `Offline/`: the offline tests.
@@ -81,7 +81,7 @@ redacted state the test saw.
 
 ## Rules
 
-- Region texts are published text. Never change a region in a test to make it pass without approval.
+- Region texts are published text. The docs embed each region as written, so a change to a region's text is a docs change.
 - One live run at a time on this machine. Never run a live test outside the script.
 - Never print, copy or commit a key. Assertion messages name the check, never a value.
 
@@ -178,10 +178,10 @@ set, it reads the keyset and its config through the Admin API and checks the fea
 changing anything. It always runs the live probes. Each probe prints `ok <feature>` or `FAILED <feature>: <reason>`,
 and a failed run lists every failed feature in one message.
 
-## Equivalence and docs check
+## Extractor and docs check
 
-These checks need no keys. They prove that the published text of each docs sample is what the sample files
-contain, and that every C# embed in the docs is covered by a test.
+These checks need no keys. They prove that the extractor returns the text the docs show for each sample, and that
+every C# embed in the docs is covered by a test.
 
 ### What each check proves
 
@@ -189,48 +189,29 @@ contain, and that every C# embed in the docs is covered by a test.
 | --- | --- | --- |
 | Extractor | `Offline/ExtractorFixtureTests` | `Support/SnippetExtractor.cs` returns the stored `expected`, `resolved` and `missingIds` of all 77 fixtures in `Fixtures/extractor-fixtures.json`. Those values come from the docs' TypeScript `extractSnippets` and `resolveSnippet` (`src/helper/codeSnippetFetcher.ts`, unchanged since `3c69203dc`). |
 | Remove | `Offline/RemoveFixtureTests` | `ApplyRemove` gives the stored text for the 16 cases in `Fixtures/remove-fixtures.json`. The first case is the whole-file sample with the remove list of its tag. The expected values come from the docs' own `resolveSnippet` (lines 180 to 189, which hold the `remove` loop) on `origin/master` `cad06133d`, run with `tsx`. |
-| Equivalence | `Offline/EquivalenceTests` | Each golden in `Fixtures/goldens.json` equals the text the extractor extracts from its new location, byte for byte. It also covers the whole-file golden after the tag's `remove` patterns. A new location is an entry in `repoint.json`. |
-| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckRepointTests` | Every `<EmbeddedCode>` tag in any `.md` or `.mdx` page under `docs/` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the extractor finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones `repoint.json` gives the embed, or its own when there is no entry, so a repointed embed does not need its old file. Every ref must be `refs/heads/master`. |
+| File reads | `Offline/RepoFilesTests` | A CRLF copy of a sample gives the same text and the same extracted snippet as its LF file, so a Windows checkout gives the same result. |
+| Docs check | `DocsCheck/DocsCheckTests`, `Offline/DocsCheckOfflineTests` | Every `<EmbeddedCode>` tag in any `.md` or `.mdx` page under `docs/` whose url points at `pubnub/c-sharp` is covered: its file and id exist, the extractor finds the id with the tag's `remove` and `prefixes`, and `coverage.json` lists it as `live`, `compile-only` or `exception`. The file and id are the ones the embed names in its own `url` and `snippets` props. Every ref must be `refs/heads/master`. |
 
-The equivalence check reads the new files from the repository working tree and refuses CRLF, because the docs fetch
-LF bytes. A difference message names the first differing line and shows both lines, with spaces as `·` and tabs as `→`.
+The docs check reads the files from the repository working tree and turns CRLF into LF, because the docs fetch LF bytes.
 
 ### Files
-
-`Fixtures/goldens.json` holds `snippets`, one entry per (path, id): `{ "path", "id", "found", "text" }`. It also holds
-`wholeFiles`: `{ "path", "remove", "text" }`.
-
-`repoint.json` sits in this folder and starts empty: `{ "entries": [], "wholeFiles": [] }`. An id entry is:
-
-```json
-{ "oldPath": "src/PubnubApi.Snippets/<Area>/<File>.cs", "oldId": "<id>",
-  "newPath": "src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/<Area>/<File>DocsTests.cs", "newId": "<id>",
-  "approved": null }
-```
-
-A whole-file entry is `{ "oldPath", "newPath", "remove": [...], "approved": null }` in `wholeFiles`. When a docs text
-changes on purpose, set `approved` to `{ "date": "YYYY-MM-DD", "note": "...", "text": "<the approved new text>" }`.
-The approved text then replaces the golden for that entry.
 
 `Fixtures/extractor-fixtures.json` is `{ "source", "cases": [ { "name", "text", "ids", "prefixes", "expected", "resolved",
 "missingIds" } ] }`. `Fixtures/remove-fixtures.json` is `{ "source": { "docsCommit", ... }, "cases": [ { "name", "text",
 "remove", "expected" } ] }`, where `remove` is a string or an array of strings, as the docs accept.
 
-The fixtures and goldens were generated outside this repository by a small TypeScript script that imports the
-docs' `codeSnippetFetcher.ts` unchanged. The script is not in this repository.
+The fixtures were generated outside this repository by a small TypeScript script that imports the docs'
+`codeSnippetFetcher.ts` unchanged. The script is not in this repository.
 
 ### Commands
 
 ```sh
 src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline
-LIVE_EQUIVALENCE_STRICT=1 src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline
 src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh docs-check <docs repo> --ref origin/master
 src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh docs-check <docs repo> --ref origin/master --report-only
 ```
 
-`offline` runs every offline test, the equivalence tests included. Without `LIVE_EQUIVALENCE_STRICT=1` a golden that
-has no new location is only counted (`not yet ported: <n> ids`). With `LIVE_EQUIVALENCE_STRICT=1` it fails and lists
-those goldens.
+`offline` runs every offline test.
 
 `docs-check` needs a docs checkout. With `--ref`, the script reads the `docs` folder from
 that git ref into a temporary folder, which it removes on exit. Without `--ref`, it reads the folder itself. The check

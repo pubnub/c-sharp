@@ -28,7 +28,7 @@ public sealed class DocsCheckTests
             Assert.Fail($"DOCS_CHECK_ROOT has no docs/sdks/c-sharp.md: {docsRoot}");
         }
 
-        var report = DocsChecker.Run(docsRoot!, Equivalence.RepoRoot(), Equivalence.ProjectFolder());
+        var report = DocsChecker.Run(docsRoot!, RepoFiles.RepoRoot(), RepoFiles.ProjectFolder());
         TestContext.Progress.WriteLine(DocsChecker.Format(report));
 
         var notCovered = 0;
