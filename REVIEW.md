@@ -88,7 +88,7 @@ CI does not catch these.
 - Every added, renamed or deleted test file under `src/UnitTests/PubnubApi.Tests` needs a matching link in `src/UnitTests/PubnubApiPCL.Tests/PubnubApiPCL.Tests.csproj`, because CI runs only that project. A miss is `major`.
 - No new dependency, and no changed version of Newtonsoft.Json or BouncyCastle.Cryptography, without a stated reason. A new dependency must ship with Unity or be merged in `src/Api/PubnubApiUnity/ILRepack.targets`, with its input-count check updated. Newtonsoft.Json stays unmerged.
 - Critical warning IDs aren't suppressed (`#pragma warning disable`, `<NoWarn>`) or removed from `critical-warnings.json` without stated agreement.
-- Test projects keep `LangVersion 10`.
+- Test projects keep `LangVersion 10`, except the docs snippets project (`DocsSnippets/`, net8.0), which uses `LangVersion 12`.
 - The release bot owns versions and the changelog. A hand edit is `minor`: `AssemblyVersion`/`AssemblyFileVersion` in `src/Api/PubnubApi/Properties/AssemblyInfo.cs`, `PackageVersion` and `PackageReleaseNotes` in the library `.csproj` files, `version` and `changelog` in `.pubnub.yml`, and `CHANGELOG`.
 - No changes to `pubnub.snk`, strong-name signing, `bin/`, `obj/`, `src/packages/` or `.github/.release/`.
 
@@ -126,11 +126,12 @@ Rule: `.cursor/rules/tests.mdc`.
 
 ### Snippets
 
-Rule: `.cursor/rules/snippets.mdc`. CI compiles `src/PubnubApi.Snippets/`, so check that snippets teach correctly, not that they compile.
+Rule: `.cursor/rules/snippets.mdc`. The docs samples are live tests in `src/UnitTests/PubnubApi.Tests/DocsSnippets/`, a net8.0 project that `src/Pubnub.sln` does not include. The `Live tests` workflow builds it and runs its offline checks, and runs the live samples against the real keysets, on non-draft pull requests into master from this repository. Check that the samples teach correctly and still run, not only that they compile.
 
-- Preserve `// snippet.<name>` and `// snippet.end` markers and names; the docs extract them by name.
+- Preserve `// snippet.<id>` and `// snippet.end` markers and their ids. The docs embed the samples by id and as written, so a change to a region's text is a docs change.
+- Each live region sits in a `[Test]` method with an assertion after its end marker. Don't use `[Ignore]`, `[Explicit]`, `Assert.Pass` or `Assume` there.
 - Use `"demo"` or placeholder keys, always set a `UserId`, and show idiomatic customer code with only public API. `ConfigureAwait(false)` isn't needed.
-- New public API gets a snippet in the feature's existing file, modeled on the nearest snippet.
+- New public API gets a sample in the feature's class under `Live/<Area>/`, modeled on the nearest sample. After a marker change, run `docs-snippets.sh manifest` so `coverage.json` stays current.
 
 ### Documentation comments
 
@@ -147,6 +148,6 @@ Rule: `.cursor/rules/snippets.mdc`. CI compiles `src/PubnubApi.Snippets/`, so ch
 - Redesigns outside the PR's scope: `CancellationToken` parameters, nullable reference types, `System.Text.Json`, making `Pubnub` `IDisposable`.
 - The existing behaviors listed under "Known quirks" in `AGENTS.md`, the existing `async void` methods and blocking `Sync()` calls listed in `async-and-threading.mdc`, and the two unlinked test files. Do report new code that copies them or makes them worse.
 - Missing XML docs and CS1591 on existing members.
-- Compile errors and critical warnings that required CI reports: the `Tests` workflow builds PubnubApi, PCL, UWP and the snippets, and the `Validations` workflow builds PubnubApi, PCL and Unity and fails on critical warnings on changed lines. Do report the project-link, IL2CPP and runtime problems above, which CI doesn't catch.
+- Compile errors and critical warnings that required CI reports: the `Tests` workflow builds PubnubApi, PCL and UWP, the `Live tests` workflow builds the docs snippets, and the `Validations` workflow builds PubnubApi, PCL and Unity and fails on critical warnings on changed lines. Do report the project-link, IL2CPP and runtime problems above, which CI doesn't catch.
 - Failures of live tests without keys or network.
 - Generated, vendored and out-of-scope paths: `bin/`, `obj/`, `src/packages/`, `.github/.release/`, `src/Examples/`, `src/UnitTests/MockServerPubnubApi*/`, the feature files CI copies into `src/UnitTests/AcceptanceTests/Features/`, and lockfiles.

@@ -41,7 +41,7 @@ Guidance for AI coding agents working on the PubNub C# SDK, and the single sourc
 
 ```text
 src/
-  Pubnub.sln                       All projects: Api, UnitTests, Snippets
+  Pubnub.sln                       All projects: Api, UnitTests
   Api/PubnubApi/                   The shared source tree; the other library projects link these files
     Pubnub.cs                      Client: one factory method per API call, listeners, Destroy()
     PNConfiguration.cs             Keys, user ID, timeouts, retries, crypto, logging
@@ -58,10 +58,10 @@ src/
   Api/PubnubApiPCL/, PubnubApiUWP/, PubnubApiUnity/   Projects that link ..\PubnubApi\**\*.cs file by file
   UnitTests/
     PubnubApi.Tests/               NUnit tests: mostly live, plus offline event-engine and crypto tests
+      DocsSnippets/                Docs samples as live tests, its own net8.0 project, not in Pubnub.sln. Run it with docs-snippets.sh (see its README.md)
     PubnubApiPCL.Tests/            Links the PubnubApi.Tests files against PubnubPCL; the only unit test project CI runs
     AcceptanceTests/               SpecFlow contract tests against PubNub's mock server (CI only)
     MockServerPubnubApi*/          Legacy local mock server for the disabled stub mode
-  PubnubApi.Snippets/              Documentation snippets (`// snippet.<name>` ... `// snippet.end`), built in CI
   Examples/                        Old sample apps; not in Pubnub.sln and not built in CI
 .github/workflows/                 CI on Windows runners, release automation
 ```
@@ -118,7 +118,8 @@ Run from the repository root. Building needs the .NET 8 SDK or newer, because th
 | Build the main library | `dotnet build src/Api/PubnubApi/PubnubApi.csproj` |
 | Build PubnubPCL (`netstandard2.0` and `net6.0`) | `dotnet build src/Api/PubnubApiPCL/PubnubApiPCL.csproj` |
 | Build the Unity DLL (runs ILRepack) | `dotnet build src/Api/PubnubApiUnity/PubnubApiUnity.csproj -c Release` |
-| Build the snippets, as CI does | `dotnet build src/PubnubApi.Snippets/PubnubApi.Snippets.csproj` |
+| Build the docs snippet tests (no keys) | `src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build` |
+| Offline docs snippet tests (no keys) | `src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh offline` |
 | One test fixture or test | `dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "FullyQualifiedName~EncryptionTests"` |
 | Unit tests as CI runs them (live keys) | `dotnet test src/UnitTests/PubnubApiPCL.Tests/PubnubApiPCL.Tests.csproj` |
 | New build warnings on changed lines, as CI checks them | `powershell -ExecutionPolicy Bypass -File .github/workflows/build-warnings/Test-NewBuildWarnings.ps1` |
@@ -134,6 +135,7 @@ dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "Fully
   - `PN_PUB_KEY`, `PN_SUB_KEY`, `PN_SEC_KEY`
   - `PN_PAM_PUB_KEY`, `PN_PAM_SUB_KEY`, `PN_PAM_SEC_KEY`, which fall back to the `demo-36` keyset
   - `PN_DS_*` (Data Sync) and `PN_CAT_*` (grant categories)
+  - The docs snippet tests (`src/UnitTests/PubnubApi.Tests/DocsSnippets/`) read `CSHARP_*` variables instead, or the same names from `.env.local` at the repository root, as their README describes.
 
   They publish to real keysets, so don't run live tests unless asked. Without keys they fail with network or access errors; that is not a regression from your change.
 - **The `run-checks` skill** has the full verification workflow, including two scripts: `Test-LinkedSources.ps1` checks the hand-maintained project file lists, and `Test-ConfigureAwait.ps1` checks the await rule.
@@ -160,11 +162,11 @@ dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "Fully
   - Keep historical misspellings such as `PreapareTransportRequest`, `PNStatus.AdditonalData` and `PNHereNowResultEx`.
   - New `SubscribeCallback` events must be `virtual` with an empty body, like `DataSyncEvent`; a new abstract member breaks customer subclasses.
   - Before changing a signature, search for overrides and call sites, including in tests and snippets.
-- **Test every behavior change**, preferring offline tests. Test projects use NUnit 3 with `LangVersion 10`, so test code can't use C# 11 or 12 syntax.
+- **Test every behavior change**, preferring offline tests. Test projects use NUnit 3 with `LangVersion 10`, so test code can't use C# 11 or 12 syntax. The exception is the docs snippets project (`DocsSnippets/`), a separate net8.0 project on `LangVersion 12`.
 - **Match the surrounding style.** There is no `.editorconfig`.
   - Follow the file you edit for tabs or spaces, and for block or file-scoped namespaces.
   - Private fields are mostly camelCase without an underscore.
-  - Nullable reference types are not enabled.
+  - Nullable reference types are not enabled, except in the docs snippets project (`DocsSnippets/`), which enables them.
   - Add XML doc comments to new public members; the Unity build generates documentation and warns (CS1591) about undocumented ones.
 - **Leave versions and changelogs to the release bot:** `AssemblyInfo.cs`, `PackageVersion` and `PackageReleaseNotes` in the library `.csproj` files, `.pubnub.yml` and `CHANGELOG`. Suggest the changelog line for the PR description instead.
 - **Protect secrets.** Never print or commit keys; tests read them from environment variables.
@@ -203,7 +205,7 @@ Area rules in `.cursor/rules/` are markdown with YAML frontmatter. Cursor attach
 | `Security/` and crypto tests | `.cursor/rules/crypto.mdc` |
 | Data Sync code and tests | `.cursor/rules/data-sync.mdc` |
 | `src/UnitTests/` | `.cursor/rules/tests.mdc` |
-| `src/PubnubApi.Snippets/` | `.cursor/rules/snippets.mdc` |
+| `src/UnitTests/PubnubApi.Tests/DocsSnippets/` | `.cursor/rules/snippets.mdc` |
 | `.pubnub.yml`, `CHANGELOG`, `AssemblyInfo.cs`, `.github/workflows/` | `.cursor/rules/release-files.mdc` |
 
 Skills in `.claude/skills/`, loaded by both Claude Code and Cursor:

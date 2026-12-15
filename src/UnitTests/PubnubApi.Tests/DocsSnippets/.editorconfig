@@ -1,0 +1,5 @@
+# The getting started page embeds its whole sample file, which is a byte-identical copy of the published sample.
+# The copy cannot carry a #nullable directive, so its nullable warning is turned off for that file only.
+
+[Live/GettingStarted/GettingStartedSample.cs]
+dotnet_diagnostic.CS8618.severity = none

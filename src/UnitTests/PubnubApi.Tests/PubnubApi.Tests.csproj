@@ -13,6 +13,7 @@
     <Deterministic>true</Deterministic>
     <TargetFramework>net6.0</TargetFramework>
     <LangVersion>10</LangVersion>
+    <DefaultItemExcludes>$(DefaultItemExcludes);DocsSnippets/**</DefaultItemExcludes>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(TargetFramework)' == 'net35' ">
     <DefineConstants>$(DefineConstants);NET35</DefineConstants>

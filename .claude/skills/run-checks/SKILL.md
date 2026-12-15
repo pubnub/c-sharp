@@ -32,7 +32,7 @@ dotnet build src/Api/PubnubApiUnity/PubnubApiUnity.csproj -c Release
 - **PCL** catches APIs missing from `netstandard2.0`.
 - **Unity** also runs ILRepack. CI builds it only in the build-warnings validation (step 3). Its Release build prints many CS1591 warnings (missing XML comments); they are expected. A cold build can take a few minutes.
 - **UWP** builds only on Windows with the UWP SDK: `dotnet restore src/Api/PubnubApiUWP/PubnubApiUWP.csproj /p:BuildWithNetFrameworkHostedCompiler=true`, then `msbuild src/Api/PubnubApiUWP/PubnubApiUWP.csproj /p:Configuration=Release`. If that isn't available, skip it and say so.
-- **Snippets:** after public API changes, also run `dotnet build src/PubnubApi.Snippets/PubnubApi.Snippets.csproj`.
+- **Docs snippets:** after public API changes, also run `src/UnitTests/PubnubApi.Tests/DocsSnippets/docs-snippets.sh build` (no keys needed). That project (net8.0) is not in `Pubnub.sln`, so a solution build skips it. `docs-snippets.sh` is the way to build or run it.
 
 ## 3. New build warnings (before a PR, minutes)
 

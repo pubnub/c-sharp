@@ -427,7 +427,7 @@ namespace PubNubMessaging.Tests
 
 ## 9. Snippet
 
-Add a `// snippet.<name>` ... `// snippet.end` block to the feature's file in `src/PubnubApi.Snippets/`, using placeholder keys. It must compile.
+Add a `// snippet.<id>` ... `// snippet.end` region to the feature's live class under `src/UnitTests/PubnubApi.Tests/DocsSnippets/Live/<Area>/`, inside a `[Test]` method with an assertion after the end marker. Follow `DocsSnippets/README.md` (lint rules, `groups.json`, and `docs-snippets.sh manifest` for `coverage.json`). Check it with `docs-snippets.sh build` and `offline`. Run the live tests only when the user asks.
 
 ## 10. Verify
 
