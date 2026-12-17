@@ -8,6 +8,7 @@ namespace PubNubMessaging.Tests
         private static readonly string EnvPublishKey = Environment.GetEnvironmentVariable("PN_PAM_PUB_KEY");
         private static readonly string EnvSubscribeKey = Environment.GetEnvironmentVariable("PN_PAM_SUB_KEY");
         private static readonly string EnvSecretKey = Environment.GetEnvironmentVariable("PN_PAM_SEC_KEY");
+        private static readonly string EnvOrigin = Environment.GetEnvironmentVariable("PN_ORIGIN");
 
         public static readonly bool PAMServerSideRun = (!string.IsNullOrEmpty(EnvPAMServerSideRun) && EnvPAMServerSideRun == "1");
         public static readonly bool PAMServerSideGrant = !PAMServerSideRun;
@@ -19,6 +20,7 @@ namespace PubNubMessaging.Tests
         public static readonly string SubscribeKey = string.IsNullOrEmpty(EnvSubscribeKey) ? "demo-36" : EnvSubscribeKey;
         public static readonly string SecretKey = string.IsNullOrEmpty(EnvSecretKey) ? "demo-36" : EnvSecretKey;
 
+        public static readonly string Origin = string.IsNullOrEmpty(EnvOrigin) ? "ps.pndsn.com" : EnvOrigin;
         public static readonly string StubOrign = "localhost:9191";
         public static readonly string EncodedSDK = "PubNubCSharp";
 

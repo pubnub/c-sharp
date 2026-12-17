@@ -1,0 +1,147 @@
+name: Data Sync integration tests
+
+# Runs only the Data Sync tests of the C# SDK (src/UnitTests/PubnubApi.Tests/DataSync/ and the Data Sync grant
+# serialization tests, as linked into PubnubApiPCL.Tests) against a chosen PubNub origin. It exists for the Data Sync
+# server team: they run it by hand against their integration origin to see whether in-development server changes break
+# the SDK. Manual runs only (workflow_dispatch), which needs write access to this repository. Not a required check.
+#
+# Secrets: SDK_DS_INT_PUB_KEY, SDK_DS_INT_SUB_KEY and SDK_DS_INT_SEC_KEY, a Data Sync keyset with Access Manager in the
+# integration environment. The tests expect the Data Sync classes listed in DataSyncCommon.cs to exist on that keyset.
+# The keys reach only the test step, as the PN_DS_* variables that PubnubCommon reads.
+#
+# The origin and the filter are untrusted input: they reach the scripts only through the environment, never through
+# expressions inside a script. The origin is validated as a host name (with an optional port) and passed to the tests
+# as PN_ORIGIN, which TestHarness uses for every client. The tests always use TLS (Secure = true).
+
+on:
+  workflow_dispatch:
+    inputs:
+      origin:
+        description: 'PubNub origin to run the tests against: a host name with an optional port, with or without https://.'
+        required: true
+        default: 'ingress-tcp-h2-dual.pdx1.aws.int.ps.pn'
+        type: string
+      filter:
+        description: 'Run only the Data Sync tests that also match this dotnet test --filter expression, for example FullyQualifiedName~WhenDataSyncEntityIsRequested. Empty runs every Data Sync test.'
+        required: false
+        default: ''
+        type: string
+
+# One run at a time: the tests share one keyset and use fixed user IDs, so two runs must never interleave. A new run
+# waits for the current one instead of cancelling it.
+concurrency:
+  group: csharp-datasync-integration
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  datasync-tests:
+    name: Data Sync tests
+    runs-on:
+      group: organization/windows-gh
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          # 6.0.x runs the net6.0 test project, 8.0.x builds the library (C# 12).
+          dotnet-version: |
+            6.0.x
+            8.0.x
+      - name: Validate inputs
+        env:
+          ORIGIN: ${{ inputs.origin }}
+          FILTER: ${{ inputs.filter }}
+          DS_PUB_KEY: ${{ secrets.SDK_DS_INT_PUB_KEY }}
+          DS_SUB_KEY: ${{ secrets.SDK_DS_INT_SUB_KEY }}
+          DS_SEC_KEY: ${{ secrets.SDK_DS_INT_SEC_KEY }}
+        run: |
+          $origin = "$env:ORIGIN".Trim()
+          if ($origin -match '^http://') {
+            throw "The origin must not use http://: the tests always connect with TLS."
+          }
+          $origin = $origin -replace '^https://', '' -replace '/+$', ''
+          if ($origin -notmatch '^[A-Za-z0-9.-]+(:[0-9]{1,5})?$') {
+            throw "The origin must be a host name with an optional port, for example ingress-tcp-h2-dual.pdx1.aws.int.ps.pn."
+          }
+          if ("$env:FILTER" -match '[\r\n]') {
+            throw "The filter must be a single line."
+          }
+          $missing = @()
+          if (-not $env:DS_PUB_KEY) { $missing += 'SDK_DS_INT_PUB_KEY' }
+          if (-not $env:DS_SUB_KEY) { $missing += 'SDK_DS_INT_SUB_KEY' }
+          if (-not $env:DS_SEC_KEY) { $missing += 'SDK_DS_INT_SEC_KEY' }
+          if ($missing.Count -gt 0) {
+            throw "These repository secrets are not set: $($missing -join ', ')."
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_ENV, "PN_ORIGIN=$origin`n")
+          Write-Host "Origin: $origin"
+      # No secrets on this step, so the build never sees them.
+      - name: Build tests
+        run: dotnet build .\src\UnitTests\PubnubApiPCL.Tests\PubnubApiPCL.Tests.csproj
+      - name: Run Data Sync tests
+        env:
+          PN_DS_PUB_KEY: ${{ secrets.SDK_DS_INT_PUB_KEY }}
+          PN_DS_SUB_KEY: ${{ secrets.SDK_DS_INT_SUB_KEY }}
+          PN_DS_SEC_KEY: ${{ secrets.SDK_DS_INT_SEC_KEY }}
+          FILTER: ${{ inputs.filter }}
+        run: |
+          $filter = 'FullyQualifiedName~DataSync'
+          $userFilter = "$env:FILTER".Trim()
+          if ($userFilter) {
+            $filter = "($filter)&($userFilter)"
+          }
+          Write-Host "Origin: $env:PN_ORIGIN"
+          Write-Host "Filter: $filter"
+          dotnet test .\src\UnitTests\PubnubApiPCL.Tests\PubnubApiPCL.Tests.csproj --no-build `
+            --filter $filter `
+            --logger "console;verbosity=detailed" `
+            --logger "trx;LogFileName=datasync.trx" `
+            --results-directory "$env:GITHUB_WORKSPACE\TestResults"
+      - name: Summarize results
+        if: always()
+        run: |
+          $lines = @(
+            '## Data Sync integration tests',
+            '',
+            "- Origin: ``$env:PN_ORIGIN``",
+            "- SDK commit: ``$env:GITHUB_SHA`` ($env:GITHUB_REF_NAME)"
+          )
+          $trxPath = "$env:GITHUB_WORKSPACE\TestResults\datasync.trx"
+          if (Test-Path -LiteralPath $trxPath) {
+            $trx = [xml](Get-Content -LiteralPath $trxPath -Raw)
+            $counters = $trx.TestRun.ResultSummary.Counters
+            $lines += "- Total: $($counters.total), passed: $($counters.passed), failed: $($counters.failed), not run: $($counters.notExecuted)"
+            $classNames = @{}
+            foreach ($definition in @($trx.TestRun.TestDefinitions.UnitTest)) {
+              $classNames[$definition.id] = ($definition.TestMethod.className -split '\.')[-1]
+            }
+            $failedTests = @($trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object { "$($classNames[$_.testId]).$($_.testName)" })
+            if ($failedTests.Count -gt 0) {
+              $lines += ''
+              $lines += '### Failed tests'
+              $lines += ''
+              $lines += $failedTests | Sort-Object | ForEach-Object { "- ``$_``" }
+            }
+          }
+          else {
+            $lines += '- No test results: the run stopped before the tests finished.'
+          }
+          [System.IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, ($lines -join "`n") + "`n")
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: datasync-test-results
+          path: ${{ github.workspace }}/TestResults/
+          if-no-files-found: ignore
+          retention-days: 14

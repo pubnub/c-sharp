@@ -29,13 +29,13 @@ namespace PubnubApi.Tests.DataSync
                 SubscribeKey = PubnubCommon.DataSyncSubscribeKey,
                 PublishKey = PubnubCommon.DataSyncPublishKey,
             };
-            admin = new Pubnub(adminConfig);
+            admin = createPubNubInstance(adminConfig);
 
             var creatorConfig = new PNConfiguration(new UserId(EntityCreatorId))
             {
                 SubscribeKey = PubnubCommon.DataSyncSubscribeKey,
             };
-            creator = new Pubnub(creatorConfig);
+            creator = createPubNubInstance(creatorConfig);
             
             clients.Clear();
             createdEntityIds.Clear();

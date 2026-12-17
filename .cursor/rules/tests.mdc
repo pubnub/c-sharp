@@ -24,6 +24,7 @@ alwaysApply: false
   - `PN_PUB_KEY`, `PN_SUB_KEY`, `PN_SEC_KEY`
   - `PN_PAM_*`, which default to `demo-36`
   - `PN_DS_*`, `PN_CAT_*`, `PN_PAM_SERVER_SIDE`
+  - `PN_ORIGIN` (optional; `PubnubCommon.Origin`, default `ps.pndsn.com`), which `createPubNubInstance` applies to every client. Create live clients through it, not with `new Pubnub(config)`, so they follow the configured origin.
 
   They publish to real keysets, so run them only when asked. New tests that need a special keyset should call `Assert.Ignore` when its variables are missing.
 - **Structure:** `[TestFixture] public class WhenXxx` with `[Test]` methods in namespace `PubNubMessaging.Tests`.
