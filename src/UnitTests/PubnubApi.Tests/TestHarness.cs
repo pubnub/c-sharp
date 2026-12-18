@@ -43,7 +43,7 @@ namespace PubNubMessaging.Tests
             }
             else
             {
-                pnConfiguration.Origin = "ps.pndsn.com";
+                pnConfiguration.Origin = PubnubCommon.Origin;
                 pubnub = new Pubnub(pnConfiguration);
             }
             if (!string.IsNullOrEmpty(authToken))
@@ -150,7 +150,7 @@ namespace PubNubMessaging.Tests
                 PublishKey = PubnubCommon.DataSyncPublishKey,
                 SecretKey = PubnubCommon.DataSyncSecretKey
             };
-            var granter = new Pubnub(config);
+            var granter = createPubNubInstance(config);
             var grantOperation = granter.GrantToken()
                 .TTL(60)
                 .AuthorizedUserId(new UserId(pubnub.PNConfig.UserId))

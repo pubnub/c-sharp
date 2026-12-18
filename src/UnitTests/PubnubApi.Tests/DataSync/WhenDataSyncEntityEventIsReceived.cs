@@ -184,7 +184,7 @@ namespace PubnubApi.Tests.DataSync
                 SubscribeKey = PubnubCommon.DataSyncSubscribeKey,
                 PublishKey = PubnubCommon.DataSyncPublishKey,
             };
-            return new Pubnub(adminConfig);
+            return createPubNubInstance(adminConfig);
         }
 
         private Pubnub BuildProjectionSubscriber(string userId, string token)

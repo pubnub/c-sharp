@@ -135,6 +135,7 @@ dotnet test src/UnitTests/PubnubApi.Tests/PubnubApi.Tests.csproj --filter "Fully
   - `PN_PUB_KEY`, `PN_SUB_KEY`, `PN_SEC_KEY`
   - `PN_PAM_PUB_KEY`, `PN_PAM_SUB_KEY`, `PN_PAM_SEC_KEY`, which fall back to the `demo-36` keyset
   - `PN_DS_*` (Data Sync) and `PN_CAT_*` (grant categories)
+  - `PN_ORIGIN`, optional: the origin of every `TestHarness` client (`ps.pndsn.com` when unset). `datasync-integration-tests.yml` uses it to run the Data Sync tests against the Data Sync team's integration origin.
   - The docs snippet tests (`src/UnitTests/PubnubApi.Tests/DocsSnippets/`) read `CSHARP_*` variables instead, or the same names from `.env.local` at the repository root, as their README describes.
 
   They publish to real keysets, so don't run live tests unless asked. Without keys they fail with network or access errors; that is not a regression from your change.
